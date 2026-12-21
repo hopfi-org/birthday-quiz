@@ -45,6 +45,8 @@ export interface GameData {
   quizId: string;
   language: Language;
   joinUrl: string;
+  shortUrl: string;
+  joinCode: string | null;
   questionCount: number;
 }
 
@@ -136,6 +138,7 @@ export const api = {
   ) => request<PlayState>("POST", `/api/games/${gameId}/advance`, { token, body: json({ ...seen, ...options }) }),
   answer: (gameId: string, token: string, choiceIndex: number) =>
     request<{ accepted: true }>("POST", `/api/games/${gameId}/answers`, { token, body: json({ choiceIndex }) }),
+  gameByCode: (code: string) => request<{ gameId: string }>("GET", `/api/games/by-code/${encodeURIComponent(code.trim())}`),
   getGame: (gameId: string) => request<GameData>("GET", `/api/games/${gameId}`),
   joinGame: (gameId: string, isTeam: boolean) =>
     request<{ token: string; player: PlayerData }>("POST", `/api/games/${gameId}/players`, { body: json({ isTeam }) }),

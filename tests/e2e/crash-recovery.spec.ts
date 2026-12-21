@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { devices, expect, type Page, test } from "@playwright/test";
 import { AppProcess } from "./helpers/app-process.ts";
-import { createQuizWithQuestion } from "./helpers/host.ts";
+import { createQuizWithQuestion, joinUrlOf } from "./helpers/host.ts";
 
 test("a restart mid-Question and mid-Leaderboard resumes the Game with identical Scores", async ({ browser }) => {
   const dataDir = mkdtempSync(join(tmpdir(), "birthday-quiz-e2e-"));
@@ -17,7 +17,7 @@ test("a restart mid-Question and mid-Leaderboard resumes the Game with identical
     await createQuizWithQuestion(presenter, "Crash night", "cake1234"); // "Who baked the cake?" Anna (correct) / Ben
     await presenter.getByRole("button", { name: "Start Game" }).click();
     await expect(presenter).toHaveURL(/\/present\/\w+$/);
-    const joinUrl = (await presenter.locator(".join-url").innerText()).trim();
+    const joinUrl = joinUrlOf(presenter);
 
     const phones: Page[] = [];
     for (let i = 0; i < 2; i++) {

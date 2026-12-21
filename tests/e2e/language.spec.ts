@@ -1,4 +1,5 @@
 import { devices, expect, test } from "@playwright/test";
+import { joinUrlOf } from "./helpers/host.ts";
 
 // The default browser (and the phones below) speak English; only the Quiz's Language is German.
 test("a German Quiz runs in German on the Host editor, Presenter Screen and an English phone", async ({ browser, page }) => {
@@ -24,7 +25,7 @@ test("a German Quiz runs in German on the Host editor, Presenter Screen and an E
   await page.getByRole("button", { name: "Spiel starten" }).click();
   await expect(page).toHaveURL(/\/present\/\w+$/);
   await expect(page.getByText("Spieler (")).toBeVisible();
-  const joinUrl = (await page.locator(".join-url").innerText()).trim();
+  const joinUrl = joinUrlOf(page);
 
   const phone = await (await browser.newContext({ ...devices["Pixel 7"], locale: "en-US" })).newPage();
   await phone.goto(joinUrl);

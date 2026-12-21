@@ -39,3 +39,8 @@ export async function createQuizWithQuestion(page: Page, title: string, password
   await addQuestion(page, { text: "Who baked the cake?", options: ["Anna", "Ben"], correct: 0 });
   await page.getByRole("heading", { name: /Questions \(1\)/ }).waitFor();
 }
+
+/** The address the QR code stands for (`/play/<id>`), derived from the Presenter Screen's own URL `/present/<id>`. */
+export function joinUrlOf(presenter: Page): string {
+  return presenter.url().replace("/present/", "/play/");
+}

@@ -22,7 +22,7 @@ try {
 
 const db = openDatabase(resolve(dataDir, "quiz.db"));
 const hub = new TickHub(db);
-const app = createApp({ db, hub, baseUrl, clientDir: resolve("dist/client"), hostTokenTimeoutMs: tokenTimeoutMs });
+const app = createApp({ db, hub, baseUrl, clientDir: resolve("dist/client"), hostTokenTimeoutMs: tokenTimeoutMs, trustProxy: ["1", "true"].includes(process.env.TRUST_PROXY ?? "") });
 
 hub.start(Number(process.env.TICK_MS ?? 1000));
 const server = serve({ fetch: app.fetch, port }, () =>

@@ -14,7 +14,10 @@ button { padding: 0.5rem 0.9rem; font: inherit; cursor: pointer; margin-right: 0
 .hint { color: #666; font-size: 0.9rem; }
 .presenter { max-width: 60rem; text-align: center; }
 .presenter h1 { font-size: 3rem; }
-.join { margin: 1rem 0; }
+.join { margin: 1rem 0; display: flex; gap: 2rem; justify-content: center; align-items: center; flex-wrap: wrap; }
+.join p { margin: 0.3rem 0; }
+.join-code { font-size: 4rem; font-weight: 800; letter-spacing: 0.3em; font-variant-numeric: tabular-nums; margin-right: -0.3em; }
+.code-input { font-size: 2rem; letter-spacing: 0.3em; text-align: center; }
 .join img { background: #fff; padding: 0.5rem; border-radius: 8px; }
 .join-url { font-size: 1.5rem; font-weight: 700; word-break: break-all; }
 .players { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; }

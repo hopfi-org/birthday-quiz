@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -114,12 +115,27 @@ export function openDatabase(path: string): DatabaseSync {
   addColumn(db, "games", "adhoc_total", "INTEGER NOT NULL DEFAULT 0");
   addColumn(db, "games", "adhoc_used", "INTEGER NOT NULL DEFAULT 0");
   addColumn(db, "games", "adhoc_slot", "INTEGER NOT NULL DEFAULT 0");
+  // Join Code: 6 digits, unique among unfinished Games only, so a finished Game's code is free again. Games from before
+  // get a code if they are still unfinished; finished ones stay empty.
+  addColumn(db, "games", "join_code", "TEXT");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS games_join_code ON games (join_code) WHERE status != 'finished'");
+  const uncoded = db.prepare("SELECT id FROM games WHERE join_code IS NULL AND status != 'finished'").all() as { id: string }[];
+  for (const { id } of uncoded) db.prepare("UPDATE games SET join_code = ? WHERE id = ?").run(freeJoinCode(db), id);
   return db;
 }
 
 function addColumn(db: DatabaseSync, table: string, column: string, definition: string): void {
   const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
   if (!columns.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+}
+
+/** A random 6-digit Join Code that no unfinished Game uses. */
+export function freeJoinCode(db: DatabaseSync): string {
+  const inUse = db.prepare("SELECT 1 FROM games WHERE join_code = ? AND status != 'finished'");
+  for (;;) {
+    const code = String(randomInt(1_000_000)).padStart(6, "0");
+    if (!inUse.get(code)) return code;
+  }
 }
 
 /** Records one tick and returns its number: the skeleton's live server-pushed value. */

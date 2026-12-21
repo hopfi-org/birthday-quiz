@@ -1,5 +1,5 @@
 import { devices, expect, test } from "@playwright/test";
-import { addTrueFalseQuestion, createQuiz } from "./helpers/host.ts";
+import { addTrueFalseQuestion, createQuiz, joinUrlOf } from "./helpers/host.ts";
 
 test("a true/false Question and two Ad Hoc Questions, with the Host leaving Ad Hoc mode early", async ({ browser }) => {
   const presenterContext = await browser.newContext({ ...devices["Desktop Chrome"] });
@@ -14,7 +14,7 @@ test("a true/false Question and two Ad Hoc Questions, with the Host leaving Ad H
 
   await presenter.getByRole("button", { name: "Start Game" }).click();
   await expect(presenter).toHaveURL(/\/present\/\w+$/);
-  const joinUrl = (await presenter.locator(".join-url").innerText()).trim();
+  const joinUrl = joinUrlOf(presenter);
 
   const contexts = [presenterContext];
   const phones = [];

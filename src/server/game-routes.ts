@@ -7,18 +7,63 @@ import type { Games } from "./games.ts";
 import type { AdvanceOptions, Phase, Play } from "./play.ts";
 import type { Players } from "./players.ts";
 import type { Quizzes } from "./quizzes.ts";
+import { AttemptLimiter } from "./attempt-limiter.ts";
 import { streamLatest } from "./sse.ts";
 
 /** Players one Game can hold. Far above any party; it only stops a script from growing the database without end. */
 const MAX_PLAYERS_PER_GAME = 2000;
 
-export function gameRoutes(games: Games, players: Players, hub: GameHub, quizzes: Quizzes, play: Play): Hono {
+/** Wrong Join Codes allowed per client per minute; a 6-digit code is only brute-forceable without this. */
+const MAX_FAILED_CODES = 10;
+const CODE_WINDOW_MS = 60_000;
+
+export interface GameRoutesOptions {
+  /** The app sits behind a reverse proxy that sets X-Forwarded-For; only then is that header believed. */
+  trustProxy?: boolean;
+}
+
+export function gameRoutes(
+  games: Games,
+  players: Players,
+  hub: GameHub,
+  quizzes: Quizzes,
+  play: Play,
+  { trustProxy = false }: GameRoutesOptions = {},
+): Hono {
   const routes = new Hono();
   /** A Game's messages are in the Game's Language; for an unknown Game, in the browser's. */
   const gameMessages = (c: Context, gameId?: string): Messages => {
     const game = games.find(gameId ?? c.req.param("gameId") ?? "");
     return messages(game?.language ?? requestLanguage(c.req.raw.headers));
   };
+
+  const codeAttempts = new AttemptLimiter(MAX_FAILED_CODES, CODE_WINDOW_MS);
+
+  /**
+   * Who is asking, for rate limiting: the socket address, or behind a trusted proxy the address that proxy appended
+   * (the last X-Forwarded-For entry; earlier ones are whatever the client claimed).
+   */
+  const clientOf = (c: Context): string => {
+    if (trustProxy) {
+      const forwarded = c.req.header("x-forwarded-for")?.split(",").pop()?.trim();
+      if (forwarded) return forwarded;
+    }
+    return (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress ?? "unknown";
+  };
+
+  /** Typed Join Code → Game id. No Game exists yet for the caller, so messages follow the browser's language. */
+  routes.get("/by-code/:code", (c) => {
+    const m = gameMessages(c);
+    const client = clientOf(c);
+    if (codeAttempts.blocked(client)) return c.json({ error: m.tooManyCodeAttempts }, 429);
+    const found = games.resolveJoinCode(c.req.param("code").trim());
+    if (!found) {
+      codeAttempts.fail(client);
+      return c.json({ error: m.noGameWithCode }, 404);
+    }
+    if (found.finished) return c.json({ error: m.gameOver }, 409);
+    return c.json({ gameId: found.id });
+  });
 
   routes.get("/:gameId", (c) => {
     const game = games.find(c.req.param("gameId"));

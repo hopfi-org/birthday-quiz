@@ -1,5 +1,5 @@
 import { devices, expect, test } from "@playwright/test";
-import { createQuizWithQuestion } from "./helpers/host.ts";
+import { createQuizWithQuestion, joinUrlOf } from "./helpers/host.ts";
 
 test("Aliases authored in the editor are used by joining Players before any built-in name", async ({ browser, page }) => {
   await createQuizWithQuestion(page, "Anna's 40th", "cake1234");
@@ -25,7 +25,7 @@ test("Aliases authored in the editor are used by joining Players before any buil
 
   await page.getByRole("button", { name: "Start Game" }).click();
   await expect(page).toHaveURL(/\/present\/\w+$/);
-  const joinUrl = (await page.locator(".join-url").innerText()).trim();
+  const joinUrl = joinUrlOf(page);
 
   const joined: string[] = [];
   for (let i = 0; i < 3; i++) {

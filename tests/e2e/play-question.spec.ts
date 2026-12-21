@@ -1,5 +1,5 @@
 import { devices, expect, test } from "@playwright/test";
-import { createQuizWithQuestion } from "./helpers/host.ts";
+import { createQuizWithQuestion, joinUrlOf } from "./helpers/host.ts";
 
 test("a full Question with two Players, from show to Leaderboard", async ({ browser }) => {
   const presenterContext = await browser.newContext({ ...devices["Desktop Chrome"] });
@@ -7,7 +7,7 @@ test("a full Question with two Players, from show to Leaderboard", async ({ brow
   await createQuizWithQuestion(presenter, "Play night", "cake1234"); // "Who baked the cake?" Anna (correct) / Ben
   await presenter.getByRole("button", { name: "Start Game" }).click();
   await expect(presenter).toHaveURL(/\/present\/\w+$/);
-  const joinUrl = (await presenter.locator(".join-url").innerText()).trim();
+  const joinUrl = joinUrlOf(presenter);
 
   const phones = [];
   for (let i = 0; i < 2; i++) {

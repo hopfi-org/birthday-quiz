@@ -58,6 +58,8 @@ describe("starting a Game", () => {
       quizId: quiz.id,
       language: "en",
       joinUrl: game.joinUrl,
+      shortUrl: "http://party.test/play",
+      joinCode: expect.stringMatching(/^\d{6}$/),
       questionCount: 2,
     });
   });
