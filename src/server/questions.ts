@@ -3,7 +3,13 @@ import type { DatabaseSync } from "node:sqlite";
 import { inTransaction } from "./db.ts";
 import type { StoredImage } from "./images.ts";
 
+export type QuestionKind = "multiple_choice" | "true_false";
+
+/** The fixed options of a true/false Question; the correct index is 0 for True, 1 for False. */
+export const TRUE_FALSE_OPTIONS = ["True", "False"];
+
 export interface QuestionInput {
+  kind: QuestionKind;
   text: string;
   options: string[];
   correctIndex: number;
@@ -12,12 +18,12 @@ export interface QuestionInput {
 
 export interface Question extends QuestionInput {
   id: number;
-  kind: "multiple_choice";
   imageUrl: string | null;
 }
 
 interface Row {
   id: number;
+  kind: QuestionKind;
   text: string;
   options: string;
   correct_index: number;
@@ -27,7 +33,7 @@ interface Row {
 
 const toQuestion = (r: Row): Question => ({
   id: r.id,
-  kind: "multiple_choice",
+  kind: r.kind,
   text: r.text,
   options: JSON.parse(r.options),
   correctIndex: r.correct_index,
@@ -35,7 +41,7 @@ const toQuestion = (r: Row): Question => ({
   imageUrl: r.image_id ? `/api/images/${r.image_id}` : null,
 });
 
-const COLUMNS = "id, text, options, correct_index, time_limit_seconds, image_id";
+const COLUMNS = "id, kind, text, options, correct_index, time_limit_seconds, image_id";
 
 /** A Quiz's Questions, in the Host's chosen order. Every method is scoped to one Quiz. */
 export class Questions {
@@ -58,9 +64,9 @@ export class Questions {
       .get(quizId) as { next: number };
     const result = this.db
       .prepare(
-        "INSERT INTO questions (quiz_id, position, text, options, correct_index, time_limit_seconds) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO questions (quiz_id, position, kind, text, options, correct_index, time_limit_seconds) VALUES (?, ?, ?, ?, ?, ?, ?)",
       )
-      .run(quizId, next, input.text, JSON.stringify(input.options), input.correctIndex, input.timeLimitSeconds);
+      .run(quizId, next, input.kind, input.text, JSON.stringify(input.options), input.correctIndex, input.timeLimitSeconds);
     return this.get(quizId, Number(result.lastInsertRowid))!;
   }
 
@@ -74,9 +80,9 @@ export class Questions {
   update(quizId: string, id: number, input: QuestionInput): Question | undefined {
     this.db
       .prepare(
-        "UPDATE questions SET text = ?, options = ?, correct_index = ?, time_limit_seconds = ? WHERE quiz_id = ? AND id = ?",
+        "UPDATE questions SET kind = ?, text = ?, options = ?, correct_index = ?, time_limit_seconds = ? WHERE quiz_id = ? AND id = ?",
       )
-      .run(input.text, JSON.stringify(input.options), input.correctIndex, input.timeLimitSeconds, quizId, id);
+      .run(input.kind, input.text, JSON.stringify(input.options), input.correctIndex, input.timeLimitSeconds, quizId, id);
     return this.get(quizId, id);
   }
 

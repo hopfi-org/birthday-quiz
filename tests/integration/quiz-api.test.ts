@@ -160,6 +160,57 @@ describe("multiple-choice Questions", () => {
   });
 });
 
+describe("true/false Questions", () => {
+  const trueFalse = { kind: "true_false", text: "Anna has never missed a bus.", correctIndex: 1 };
+
+  it("adds a true/false Question whose options are always True and False", async () => {
+    const { id, token } = await createQuiz();
+    const added = (await addQuestion(id, token, trueFalse)).question;
+    expect(added).toMatchObject({ kind: "true_false", options: ["True", "False"], correctIndex: 1, timeLimitSeconds: 20 });
+    const quiz = (await (await json("GET", `/api/quizzes/${id}`, undefined, token)).json()) as any;
+    expect(quiz.questions[0]).toMatchObject({ kind: "true_false", options: ["True", "False"] });
+  });
+
+  it("ignores options sent for a true/false Question and rejects a correct answer other than True or False", async () => {
+    const { id, token } = await createQuiz();
+    const added = (await addQuestion(id, token, { ...trueFalse, options: ["x", "y", "z"] })).question;
+    expect(added.options).toEqual(["True", "False"]);
+    expect((await json("POST", `/api/quizzes/${id}/questions`, { ...trueFalse, correctIndex: 2 }, token)).status).toBe(400);
+  });
+
+  it("keeps a Question's kind when it is edited, and multiple choice stays the default kind", async () => {
+    const { id, token } = await createQuiz();
+    const added = (await addQuestion(id, token, trueFalse)).question;
+    const edited = await json("PUT", `/api/quizzes/${id}/questions/${added.id}`, { ...trueFalse, text: "Edited?", correctIndex: 0 }, token);
+    expect(await edited.json()).toMatchObject({ kind: "true_false", text: "Edited?", correctIndex: 0, options: ["True", "False"] });
+    expect((await addQuestion(id, token)).question.kind).toBe("multiple_choice");
+  });
+
+  it("rejects an unknown kind", async () => {
+    const { id, token } = await createQuiz();
+    expect((await json("POST", `/api/quizzes/${id}/questions`, { ...trueFalse, kind: "essay" }, token)).status).toBe(400);
+  });
+});
+
+describe("Ad Hoc Question count", () => {
+  it("is 0 by default and the Host sets it per Quiz, with or without renaming", async () => {
+    const { id, token } = await createQuiz();
+    const read = async () => (await (await json("GET", `/api/quizzes/${id}`, undefined, token)).json()) as any;
+    expect((await read()).adHocCount).toBe(0);
+    expect((await json("PATCH", `/api/quizzes/${id}`, { adHocCount: 3 }, token)).status).toBe(200);
+    expect(await read()).toMatchObject({ adHocCount: 3, title: "Anna's 40th" });
+    expect((await json("PATCH", `/api/quizzes/${id}`, { title: "Renamed" }, token)).status).toBe(200);
+    expect(await read()).toMatchObject({ adHocCount: 3, title: "Renamed" });
+  });
+
+  it("rejects a count that is not a whole number from 0 to 20, and an empty change", async () => {
+    const { id, token } = await createQuiz();
+    for (const adHocCount of [-1, 21, 1.5, "2", null])
+      expect((await json("PATCH", `/api/quizzes/${id}`, { adHocCount }, token)).status).toBe(400);
+    expect((await json("PATCH", `/api/quizzes/${id}`, {}, token)).status).toBe(400);
+  });
+});
+
 describe("reordering Questions", () => {
   async function quizWithThree() {
     const { id, token } = await createQuiz();

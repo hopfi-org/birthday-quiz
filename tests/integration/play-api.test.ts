@@ -31,16 +31,19 @@ interface State {
   answeredCount: number;
   question: { text: string; options: string[]; timeLimitSeconds: number; correctIndex?: number } | null;
   leaderboard: { rank: number; alias: string; score: number }[] | null;
+  adHoc: { slot: number; total: number } | null;
+  adHocLeft: number;
 }
 
 /** A Quiz with `count` Questions (20 s limit, option 0 correct), a started Game, and the Host token. */
-async function setup(count = 2) {
+async function setup(count = 2, adHocCount = 0) {
   const quiz = (await (await json("POST", "/api/quizzes", { title: "Anna's 40th", password: "cake" })).json()) as {
     id: string;
     token: string;
   };
   for (let i = 1; i <= count; i++)
     await json("POST", `/api/quizzes/${quiz.id}/questions`, { text: `Question ${i}?`, options: ["a", "b", "c"], correctIndex: 0, timeLimitSeconds: 20 }, quiz.token);
+  if (adHocCount) await json("PATCH", `/api/quizzes/${quiz.id}`, { adHocCount }, quiz.token);
   const game = (await (await json("POST", `/api/quizzes/${quiz.id}/games`, {}, quiz.token)).json()) as { id: string };
   return { gameId: game.id, host: quiz.token };
 }
@@ -48,7 +51,7 @@ async function setup(count = 2) {
 async function join(gameId: string) {
   return ((await (await json("POST", `/api/games/${gameId}/players`, {})).json()) as { token: string }).token;
 }
-const advance = (gameId: string, host: string) => json("POST", `/api/games/${gameId}/advance`, {}, host);
+const advance = (gameId: string, host: string, body: object = {}) => json("POST", `/api/games/${gameId}/advance`, body, host);
 const answer = (gameId: string, token: string, choiceIndex: number) =>
   json("POST", `/api/games/${gameId}/answers`, { choiceIndex }, token);
 const state = async (gameId: string) => (await (await json("GET", `/api/games/${gameId}/state`)).json()) as State;
@@ -230,6 +233,151 @@ describe("state stream", () => {
     await advance(gameId, host);
     await until('"phase":"question"');
     await reader.cancel();
+  });
+});
+
+describe("Ad Hoc mode", () => {
+  const body = async (res: Response) => (await res.json()) as State;
+  /** Question 1 played through to its Leaderboard; Player `a` answered right (1000), `b` wrong. */
+  async function atFirstLeaderboard(adHocCount: number, questions = 2) {
+    const { gameId, host } = await setup(questions, adHocCount);
+    const [a, b] = [await join(gameId), await join(gameId)];
+    await toPhase(gameId, host, ["question"]);
+    await answer(gameId, a, 0);
+    await answer(gameId, b, 1);
+    await toPhase(gameId, host, ["closed", "revealed", "leaderboard"]);
+    return { gameId, host, a, b };
+  }
+  const enter = (gameId: string, host: string) => advance(gameId, host, { to: "adhoc" });
+  const back = (gameId: string, host: string) => advance(gameId, host, { to: "quiz" });
+  const reveal = (gameId: string, host: string, correctIndex?: number) =>
+    advance(gameId, host, correctIndex === undefined ? {} : { correctIndex });
+
+  it("is entered from a Leaderboard, only while slots are left", async () => {
+    const none = await atFirstLeaderboard(0);
+    expect((await enter(none.gameId, none.host)).status).toBe(400);
+
+    const { gameId, host } = await setup(2, 2);
+    expect((await enter(gameId, host)).status).toBe(400); // still in the lobby
+    await toPhase(gameId, host, ["question"]);
+    expect((await enter(gameId, host)).status).toBe(400); // mid-Question
+
+    const game = await atFirstLeaderboard(2);
+    const state = await body(await enter(game.gameId, game.host));
+    expect(state).toMatchObject({ phase: "question", position: 1, questionCount: 2, adHoc: { slot: 1, total: 2 }, adHocLeft: 1 });
+    expect(state.question).toMatchObject({ text: "", options: ["True", "False"] });
+    expect(state.question!.correctIndex).toBeUndefined();
+  });
+
+  it("takes votes, lets the Host mark the correct answer after voting closes, then scores by speed", async () => {
+    const { gameId, host, a, b } = await atFirstLeaderboard(1);
+    await enter(gameId, host);
+    clock += 5000;
+    expect((await answer(gameId, a, 0)).status).toBe(201);
+    expect((await answer(gameId, b, 1)).status).toBe(201);
+    expect((await answer(gameId, a, 1)).status).toBe(409);
+    expect((await state(gameId)).answeredCount).toBe(2);
+    expect((await state(gameId)).question!.correctIndex).toBeUndefined();
+
+    await toPhase(gameId, host, ["closed"]);
+    expect((await answer(gameId, b, 0)).status).toBe(409);
+    expect((await me(gameId, a)).result).toBeUndefined();
+    expect((await reveal(gameId, host)).status).toBe(400); // the correct answer is needed
+    expect((await reveal(gameId, host, 2)).status).toBe(400);
+    expect((await state(gameId)).phase).toBe("closed");
+
+    const revealed = await body(await reveal(gameId, host, 0));
+    expect(revealed).toMatchObject({ phase: "revealed", position: 1 });
+    expect(revealed.question!.correctIndex).toBe(0);
+    expect((await me(gameId, a)).result).toMatchObject({ correct: true, points: 917, rank: 1 }); // 1000 − 500·5/30, rounded: Ad Hoc voting has 30 s
+    expect((await me(gameId, a)).score).toBe(1917);
+    expect((await me(gameId, b)).result).toMatchObject({ correct: false, points: 0, rank: 2 });
+    expect((await me(gameId, b)).score).toBe(0);
+
+    await toPhase(gameId, host, ["leaderboard"]);
+    expect((await state(gameId)).leaderboard!.map((r) => r.score)).toEqual([1917, 0]);
+  });
+
+  it("goes on to the next slot, and leaving early returns to the Leaderboard with the other slots still unused", async () => {
+    const { gameId, host } = await atFirstLeaderboard(3);
+    await enter(gameId, host);
+    await toPhase(gameId, host, ["closed"]);
+    await reveal(gameId, host, 1);
+    await toPhase(gameId, host, ["leaderboard"]);
+    expect((await state(gameId)).adHoc).toEqual({ slot: 1, total: 3 });
+
+    const second = await body(await advance(gameId, host));
+    expect(second).toMatchObject({ phase: "question", adHoc: { slot: 2, total: 3 }, adHocLeft: 1 });
+    expect(second.answeredCount).toBe(0);
+    await toPhase(gameId, host, ["closed"]);
+    await reveal(gameId, host, 0);
+    await toPhase(gameId, host, ["leaderboard"]);
+
+    const left = await body(await back(gameId, host));
+    expect(left).toMatchObject({ phase: "leaderboard", position: 1, adHoc: null, adHocLeft: 1 });
+    expect(left.question!.text).toBe("Question 1?");
+    expect(await body(await advance(gameId, host))).toMatchObject({ phase: "question", position: 2, adHoc: null });
+  });
+
+  it("can be entered again at a later Leaderboard, continuing with the next unused slot", async () => {
+    const { gameId, host } = await atFirstLeaderboard(2);
+    await enter(gameId, host);
+    await toPhase(gameId, host, ["closed"]);
+    await reveal(gameId, host, 0);
+    await toPhase(gameId, host, ["leaderboard"]);
+    await back(gameId, host);
+    await toPhase(gameId, host, ["question", "closed", "revealed", "leaderboard"]);
+    expect(await body(await enter(gameId, host))).toMatchObject({ phase: "question", position: 2, adHoc: { slot: 2, total: 2 }, adHocLeft: 0 });
+    await toPhase(gameId, host, ["closed"]);
+    await reveal(gameId, host, 0);
+    await toPhase(gameId, host, ["leaderboard"]);
+    expect((await enter(gameId, host)).status).toBe(400); // already in Ad Hoc mode, and no slot left
+  });
+
+  it("returns to the quiz by itself after the last slot, and the Game can finish after Ad Hoc mode", async () => {
+    const { gameId, host, a } = await atFirstLeaderboard(1, 1);
+    await enter(gameId, host);
+    clock += 1000;
+    await answer(gameId, a, 0);
+    await toPhase(gameId, host, ["closed"]);
+    await reveal(gameId, host, 0);
+    await toPhase(gameId, host, ["leaderboard"]);
+    expect(await body(await advance(gameId, host))).toMatchObject({ phase: "leaderboard", position: 1, adHoc: null, adHocLeft: 0 });
+    const finished = await body(await advance(gameId, host));
+    expect(finished.phase).toBe("finished");
+    expect(finished.leaderboard![0].score).toBe(1000 + 983);
+    expect(finished.questionCount).toBe(1);
+  });
+
+  it("does not count Ad Hoc slots as Questions of the Game", async () => {
+    const { gameId, host } = await atFirstLeaderboard(2);
+    await enter(gameId, host);
+    expect((await state(gameId)).questionCount).toBe(2);
+    expect(((await (await json("GET", `/api/games/${gameId}`)).json()) as { questionCount: number }).questionCount).toBe(2);
+  });
+
+  it("resumes in Ad Hoc mode after a restart", async () => {
+    const dir = mkdtempSync(pathJoin(tmpdir(), "adhoc-"));
+    let open: DatabaseSync | undefined;
+    const start = () => {
+      open?.close();
+      open = openDatabase(pathJoin(dir, "quiz.db"));
+      app = createApp({ db: open, hub: new TickHub(open), baseUrl: "http://party.test", now: () => clock });
+    };
+    try {
+      start();
+      const { gameId, host, a } = await atFirstLeaderboard(2);
+      await enter(gameId, host);
+      await answer(gameId, a, 0);
+      await toPhase(gameId, host, ["closed"]);
+      const before = await state(gameId);
+      start();
+      expect(await state(gameId)).toMatchObject({ ...before, serverNow: clock });
+      expect(await body(await reveal(gameId, host, 0))).toMatchObject({ phase: "revealed", adHoc: { slot: 1, total: 2 } });
+    } finally {
+      open?.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

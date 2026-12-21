@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import QRCode from "qrcode";
 import type { GameHub } from "./game-hub.ts";
 import type { Games } from "./games.ts";
-import type { Phase, Play } from "./play.ts";
+import type { AdvanceOptions, Phase, Play } from "./play.ts";
 import type { Players } from "./players.ts";
 import type { Quizzes } from "./quizzes.ts";
 import { streamLatest } from "./sse.ts";
@@ -56,10 +56,13 @@ export function gameRoutes(games: Games, players: Players, hub: GameHub, quizzes
     const token = c.req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
     if (!token || !quizzes.tokenOpens(game.quizId, token)) return c.json({ error: "Host password required" }, 401);
     // The phase the Host's screen showed: a repeated click or a second Presenter tab must not skip a phase.
-    const body = (await c.req.json().catch(() => null)) as { phase?: Phase; position?: number } | null;
+    const body = (await c.req.json().catch(() => null)) as
+      | { phase?: Phase; position?: number; to?: AdvanceOptions["to"]; correctIndex?: number }
+      | null;
     const seen = body && typeof body.phase === "string" && typeof body.position === "number" ? { phase: body.phase, position: body.position } : undefined;
-    const state = play.advance(game.id, seen);
+    const state = play.advance(game.id, seen, { to: body?.to, correctIndex: body?.correctIndex });
     if (state === "over") return c.json({ error: "This Game is already over" }, 409);
+    if (state === "invalid") return c.json({ error: "The Game cannot do that now" }, 400);
     if (state === "stale") return c.json({ error: "The Game has already moved on" }, 409);
     hub.publish(game.id);
     return c.json(state);

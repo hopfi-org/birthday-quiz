@@ -13,13 +13,27 @@ export async function addQuestion(page: Page, q: { text: string; options: string
   await page.getByRole("button", { name: "Add Question", exact: true }).last().click();
 }
 
-/** Creates a Quiz with one Question through the Host editor; leaves the page on the Quiz editor. */
-export async function createQuizWithQuestion(page: Page, title: string, password: string) {
+/** Adds a true/false Question through the Host editor. */
+export async function addTrueFalseQuestion(page: Page, q: { text: string; correct: "True" | "False" }) {
+  await page.getByRole("button", { name: "Add Question" }).click();
+  await page.getByLabel("Question type").selectOption("true_false");
+  await page.getByLabel("Question text").fill(q.text);
+  await page.getByLabel(`${q.correct} is correct`).check();
+  await page.getByRole("button", { name: "Add Question", exact: true }).last().click();
+}
+
+/** Creates an empty Quiz through the Host editor; leaves the page on the Quiz editor. */
+export async function createQuiz(page: Page, title: string, password: string) {
   await page.goto("/host");
   await page.getByLabel("Quiz title").fill(title);
   await page.getByLabel("Host password").fill(password);
   await page.getByRole("button", { name: "Create Quiz" }).click();
   await page.getByRole("heading", { name: /Questions \(0\)/ }).waitFor();
+}
+
+/** Creates a Quiz with one Question through the Host editor; leaves the page on the Quiz editor. */
+export async function createQuizWithQuestion(page: Page, title: string, password: string) {
+  await createQuiz(page, title, password);
   await addQuestion(page, { text: "Who baked the cake?", options: ["Anna", "Ben"], correct: 0 });
   await page.getByRole("heading", { name: /Questions \(1\)/ }).waitFor();
 }

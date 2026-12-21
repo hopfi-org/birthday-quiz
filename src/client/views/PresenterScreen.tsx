@@ -75,24 +75,36 @@ function Live({ game, token }: { game: GameData; token: string }) {
   if (!lobby) return <main><p>Loading…</p></main>;
   const { play } = lobby;
   const lastQuestion = play.position >= play.questionCount;
-  const label = play.phase === "leaderboard" && lastQuestion ? "Finish Game" : NEXT_LABEL[play.phase];
+  const send = (options: { to?: "adhoc" | "quiz"; correctIndex?: number } = {}) =>
+    api.advance(game.id, token, { phase: play.phase, position: play.position }, options).then(
+      () => setError(""),
+      (err) => setError((err as Error).message),
+    );
+  // What the Host can do next. In Ad Hoc mode the Host marks the correct answer instead of just revealing it.
+  const controls: { label: string; options?: { to?: "adhoc" | "quiz"; correctIndex?: number } }[] = [];
+  if (play.adHoc) {
+    if (play.phase === "question") controls.push({ label: "Close voting" });
+    else if (play.phase === "closed")
+      controls.push({ label: "True is correct", options: { correctIndex: 0 } }, { label: "False is correct", options: { correctIndex: 1 } });
+    else if (play.phase === "revealed") controls.push({ label: "Show Leaderboard" });
+    else if (play.phase === "leaderboard") {
+      if (play.adHocLeft > 0) controls.push({ label: "Next Ad Hoc Question" });
+      controls.push({ label: "Back to the Quiz", options: { to: "quiz" } });
+    }
+  } else {
+    const label = play.phase === "leaderboard" && lastQuestion ? "Finish Game" : NEXT_LABEL[play.phase];
+    if (label) controls.push({ label });
+    if (play.phase === "leaderboard" && play.adHocLeft > 0) controls.push({ label: "Ad Hoc mode", options: { to: "adhoc" } });
+  }
   return (
     <>
       {play.phase === "lobby" ? <Lobby game={game} players={lobby.players} /> : <Stage game={game} play={play} />}
       <footer class="host-controls">
-        {label && (
-          <button
-            type="button"
-            onClick={() =>
-              api.advance(game.id, token, { phase: play.phase, position: play.position }).then(
-                () => setError(""),
-                (err) => setError((err as Error).message),
-              )
-            }
-          >
-            {label}
+        {controls.map((c) => (
+          <button key={c.label} type="button" onClick={() => send(c.options)}>
+            {c.label}
           </button>
-        )}
+        ))}
         {error && <p role="alert" class="error">{error}</p>}
       </footer>
     </>
@@ -112,7 +124,7 @@ function Stage({ game, play }: { game: GameData; play: PlayState }) {
   return (
     <main class="presenter">
       <p class="hint">
-        Question {play.position} of {play.questionCount}
+        {play.adHoc ? `Ad Hoc ${play.adHoc.slot} of ${play.adHoc.total}` : `Question ${play.position} of ${play.questionCount}`}
       </p>
       {play.phase === "leaderboard" ? (
         <>
@@ -122,7 +134,7 @@ function Stage({ game, play }: { game: GameData; play: PlayState }) {
       ) : (
         q && (
           <>
-            <h1 data-testid="question-text">{q.text}</h1>
+            <h1 data-testid="question-text">{play.adHoc ? `True/False ${play.adHoc.slot}` : q.text}</h1>
             {q.imageUrl && <img class="question-image" src={q.imageUrl} alt="" />}
             {play.phase === "question" && <Countdown play={play} />}
             <ol class="choices" aria-label="Answer options">

@@ -8,6 +8,7 @@ export function QuizEditor({ quizId }: { quizId: string }) {
   const [token, setToken] = useState(getToken(quizId));
   const [quiz, setQuiz] = useState<QuizData | null>(null);
   const [title, setTitle] = useState("");
+  const [adHocCount, setAdHocCount] = useState(0);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(false);
@@ -30,6 +31,7 @@ export function QuizEditor({ quizId }: { quizId: string }) {
     if (loaded) {
       setQuiz(loaded);
       setTitle(loaded.title);
+      setAdHocCount(loaded.adHocCount);
     }
   }
 
@@ -64,6 +66,26 @@ export function QuizEditor({ quizId }: { quizId: string }) {
           <input value={title} onInput={(e) => setTitle(e.currentTarget.value)} required maxLength={100} />
         </label>
         <button type="submit">Save title</button>
+      </form>
+
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          await run((t) => api.setAdHocCount(quizId, t, adHocCount));
+        }}
+      >
+        <label>
+          Ad Hoc Questions (true/false, read aloud by you during the Game)
+          <input
+            type="number"
+            min={0}
+            max={20}
+            value={adHocCount}
+            onInput={(e) => setAdHocCount(Number(e.currentTarget.value))}
+            required
+          />
+        </label>
+        <button type="submit">Save Ad Hoc count</button>
       </form>
 
       <section>

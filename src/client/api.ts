@@ -1,5 +1,6 @@
 export interface QuestionData {
   id: number;
+  kind: "multiple_choice" | "true_false";
   text: string;
   options: string[];
   correctIndex: number;
@@ -10,6 +11,7 @@ export interface QuestionData {
 export interface QuizData {
   id: string;
   title: string;
+  adHocCount: number;
   questions: QuestionData[];
 }
 
@@ -59,6 +61,8 @@ export interface PlayState {
     correctIndex?: number;
   } | null;
   answeredCount: number;
+  adHoc: { slot: number; total: number } | null;
+  adHocLeft: number;
   leaderboard: LeaderboardRow[] | null;
 }
 
@@ -106,8 +110,12 @@ export const api = {
   startGame: (quizId: string, token: string) =>
     request<{ id: string; joinUrl: string }>("POST", `/api/quizzes/${quizId}/games`, { token, body: json({}) }),
   presenterGame: (gameId: string, token: string) => request<GameData>("GET", `/api/games/${gameId}/presenter`, { token }),
-  advance: (gameId: string, token: string, seen: Pick<PlayState, "phase" | "position">) =>
-    request<PlayState>("POST", `/api/games/${gameId}/advance`, { token, body: json(seen) }),
+  advance: (
+    gameId: string,
+    token: string,
+    seen: Pick<PlayState, "phase" | "position">,
+    options: { to?: "adhoc" | "quiz"; correctIndex?: number } = {},
+  ) => request<PlayState>("POST", `/api/games/${gameId}/advance`, { token, body: json({ ...seen, ...options }) }),
   answer: (gameId: string, token: string, choiceIndex: number) =>
     request<{ accepted: true }>("POST", `/api/games/${gameId}/answers`, { token, body: json({ choiceIndex }) }),
   getGame: (gameId: string) => request<GameData>("GET", `/api/games/${gameId}`),
@@ -122,6 +130,8 @@ export const api = {
   getQuiz: (id: string, token: string) => request<QuizData>("GET", `/api/quizzes/${id}`, { token }),
   renameQuiz: (id: string, token: string, title: string) =>
     request<QuizSummary>("PATCH", `/api/quizzes/${id}`, { token, body: json({ title }) }),
+  setAdHocCount: (id: string, token: string, adHocCount: number) =>
+    request<QuizSummary & { adHocCount: number }>("PATCH", `/api/quizzes/${id}`, { token, body: json({ adHocCount }) }),
   addQuestion: (id: string, token: string, question: Omit<QuestionData, "id" | "imageUrl">) =>
     request<QuestionData>("POST", `/api/quizzes/${id}/questions`, { token, body: json(question) }),
   updateQuestion: (id: string, token: string, questionId: number, question: Omit<QuestionData, "id" | "imageUrl">) =>

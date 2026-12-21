@@ -25,7 +25,9 @@ export class Games {
 
   /** Copies the Quiz's Questions (with images) and Host-authored Aliases into a new Game. Undefined if the Quiz has no Questions. */
   start(quizId: string): { id: string; joinUrl: string } | undefined {
-    const quiz = this.db.prepare("SELECT title FROM quizzes WHERE id = ?").get(quizId) as { title: string } | undefined;
+    const quiz = this.db.prepare("SELECT title, adhoc_count FROM quizzes WHERE id = ?").get(quizId) as
+      | { title: string; adhoc_count: number }
+      | undefined;
     if (!quiz) return undefined;
     const questions = this.db
       .prepare(
@@ -38,8 +40,8 @@ export class Games {
     const id = randomBytes(6).toString("hex");
     inTransaction(this.db, () => {
       this.db
-        .prepare("INSERT INTO games (id, quiz_id, title, created_at) VALUES (?, ?, ?, ?)")
-        .run(id, quizId, quiz.title, new Date().toISOString());
+        .prepare("INSERT INTO games (id, quiz_id, title, created_at, adhoc_total) VALUES (?, ?, ?, ?, ?)")
+        .run(id, quizId, quiz.title, new Date().toISOString(), quiz.adhoc_count);
       const insertQuestion = this.db.prepare(
         `INSERT INTO game_questions
            (game_id, position, kind, text, options, correct_index, time_limit_seconds, image, image_type, image_id)
@@ -67,7 +69,7 @@ export class Games {
     const row = this.db
       .prepare(
         `SELECT g.id, g.title, g.status, g.quiz_id,
-                (SELECT COUNT(*) FROM game_questions WHERE game_id = g.id) AS question_count
+                (SELECT COUNT(*) FROM game_questions WHERE game_id = g.id AND position > 0) AS question_count
          FROM games g WHERE g.id = ?`,
       )
       .get(id) as { id: string; title: string; status: GameStatus; quiz_id: string; question_count: number } | undefined;

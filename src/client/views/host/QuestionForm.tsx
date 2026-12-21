@@ -13,8 +13,10 @@ export function QuestionForm(props: {
   onSubmit: (input: Input) => Promise<void>;
   onCancel?: () => void;
 }) {
+  const [kind, setKind] = useState<Input["kind"]>(props.initial?.kind ?? "multiple_choice");
   const [text, setText] = useState(props.initial?.text ?? "");
-  const [options, setOptions] = useState(props.initial?.options ?? ["", ""]);
+  // A true/false Question's options are fixed, so they are not kept as the multiple-choice options.
+  const [options, setOptions] = useState(props.initial?.kind === "true_false" ? ["", ""] : (props.initial?.options ?? ["", ""]));
   const [correctIndex, setCorrectIndex] = useState(props.initial?.correctIndex ?? 0);
   const [timeLimitSeconds, setTimeLimitSeconds] = useState(props.initial?.timeLimitSeconds ?? DEFAULT_TIME_LIMIT_SECONDS);
 
@@ -28,13 +30,37 @@ export function QuestionForm(props: {
     <form
       onSubmit={async (e) => {
         e.preventDefault();
-        await props.onSubmit({ text, options, correctIndex, timeLimitSeconds });
+        await props.onSubmit({ kind, text, options: kind === "true_false" ? ["True", "False"] : options, correctIndex, timeLimitSeconds });
       }}
     >
+      <label>
+        Question type
+        <select
+          value={kind}
+          onChange={(e) => {
+            setKind(e.currentTarget.value as Input["kind"]);
+            setCorrectIndex(0);
+          }}
+        >
+          <option value="multiple_choice">Multiple choice</option>
+          <option value="true_false">True/false</option>
+        </select>
+      </label>
       <label>
         Question text
         <textarea value={text} onInput={(e) => setText(e.currentTarget.value)} required maxLength={300} rows={2} />
       </label>
+      {kind === "true_false" ? (
+        <fieldset>
+          <legend>Correct answer</legend>
+          {["True", "False"].map((label, i) => (
+            <label class="check" key={label}>
+              <input type="radio" name="correct-tf" checked={correctIndex === i} onChange={() => setCorrectIndex(i)} />
+              {label} is correct
+            </label>
+          ))}
+        </fieldset>
+      ) : (
       <fieldset>
         <legend>Answer options (select the correct one)</legend>
         {options.map((option, i) => (
@@ -66,6 +92,7 @@ export function QuestionForm(props: {
           </button>
         )}
       </fieldset>
+      )}
       <label>
         Time limit (seconds)
         <input

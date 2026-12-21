@@ -2,13 +2,14 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { MAX_UPLOAD_BYTES, processImage } from "./images.ts";
 import type { Games } from "./games.ts";
-import { Questions, type QuestionInput } from "./questions.ts";
+import { Questions, type QuestionInput, TRUE_FALSE_OPTIONS } from "./questions.ts";
 import type { Quizzes } from "./quizzes.ts";
 
 const MIN_PASSWORD_LENGTH = 4;
 const MAX_TITLE_LENGTH = 100;
 
 const MAX_QUESTIONS_PER_QUIZ = 100;
+const MAX_AD_HOC_QUESTIONS = 20;
 /** Wrong passwords allowed per Quiz within the window; slows down guessing the Host password. */
 const MAX_FAILED_LOGINS = 10;
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
@@ -31,8 +32,16 @@ const TIME_LIMIT_RANGE = [5, 120] as const;
 
 /** Returns the validated Question, or an error message for the Host. */
 function parseQuestion(body: any): QuestionInput | string {
+  const kind = body?.kind ?? "multiple_choice";
+  if (kind !== "multiple_choice" && kind !== "true_false") return "The Question must be multiple choice or true/false";
   const questionText = text(body?.text, MAX_QUESTION_LENGTH);
   if (!questionText) return `The question text is required (up to ${MAX_QUESTION_LENGTH} characters)`;
+  const timeLimit = parseTimeLimit(body.timeLimitSeconds);
+  if (typeof timeLimit === "string") return timeLimit;
+  if (kind === "true_false") {
+    if (body.correctIndex !== 0 && body.correctIndex !== 1) return "Mark True or False as the correct answer";
+    return { kind, text: questionText, options: TRUE_FALSE_OPTIONS, correctIndex: body.correctIndex, timeLimitSeconds: timeLimit };
+  }
   const raw: unknown = body.options;
   if (!Array.isArray(raw) || raw.length < MIN_OPTIONS || raw.length > MAX_OPTIONS)
     return `Give ${MIN_OPTIONS} to ${MAX_OPTIONS} answer options`;
@@ -41,10 +50,15 @@ function parseQuestion(body: any): QuestionInput | string {
   const correctIndex = body.correctIndex;
   if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length)
     return "Mark one of the answer options as correct";
-  const timeLimitSeconds = body.timeLimitSeconds ?? DEFAULT_TIME_LIMIT_SECONDS;
-  if (!Number.isInteger(timeLimitSeconds) || timeLimitSeconds < TIME_LIMIT_RANGE[0] || timeLimitSeconds > TIME_LIMIT_RANGE[1])
+  return { kind, text: questionText, options: options as string[], correctIndex, timeLimitSeconds: timeLimit };
+}
+
+/** The time limit in seconds (the default when absent), or an error message for the Host. */
+function parseTimeLimit(value: unknown): number | string {
+  const seconds = value ?? DEFAULT_TIME_LIMIT_SECONDS;
+  if (typeof seconds !== "number" || !Number.isInteger(seconds) || seconds < TIME_LIMIT_RANGE[0] || seconds > TIME_LIMIT_RANGE[1])
     return `The time limit must be ${TIME_LIMIT_RANGE[0]} to ${TIME_LIMIT_RANGE[1]} seconds`;
-  return { text: questionText, options: options as string[], correctIndex, timeLimitSeconds };
+  return seconds;
 }
 
 export function quizRoutes(quizzes: Quizzes, questions: Questions, games: Games): Hono {
@@ -95,10 +109,18 @@ export function quizRoutes(quizzes: Quizzes, questions: Questions, games: Games)
 
   routes.patch("/:id", async (c) => {
     const body = await bodyOf(c);
+    const id = c.req.param("id");
+    const hasTitle = body.title !== undefined;
+    const hasCount = body.adHocCount !== undefined;
     const title = text(body.title, MAX_TITLE_LENGTH);
-    if (!title) return c.json({ error: "A title is required" }, 400);
-    quizzes.rename(c.req.param("id"), title);
-    return c.json({ id: c.req.param("id"), title });
+    if (hasTitle && !title) return c.json({ error: "A title is required" }, 400);
+    const count = body.adHocCount;
+    if (hasCount && (!Number.isInteger(count) || count < 0 || count > MAX_AD_HOC_QUESTIONS))
+      return c.json({ error: `The number of Ad Hoc Questions must be 0 to ${MAX_AD_HOC_QUESTIONS}` }, 400);
+    if (!hasTitle && !hasCount) return c.json({ error: "Nothing to change" }, 400);
+    if (title) quizzes.rename(id, title);
+    if (hasCount) quizzes.setAdHocCount(id, count);
+    return c.json(quizzes.find(id));
   });
 
   routes.post("/:id/games", (c) => {
