@@ -3,11 +3,14 @@ services:
     build: .
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     ports:
-      - "${PORT:-3000}:3000"
+      # The app listens on 3000 inside the container; PORT is the port published on the host (default 80).
+      - "${PORT:-80}:3000"
     environment:
-      # Public address used for the QR code. scripts/setup.sh fills in the detected LAN IP.
       PORT: "3000"
+      # Public address used for the QR code, without ":80" on port 80. scripts/setup.sh fills in the detected LAN IP.
       BASE_URL: ${BASE_URL:?Set BASE_URL or start via scripts/setup.sh}
+      # Set to 1 behind a reverse proxy, so the Join Code rate limit tells guests apart by X-Forwarded-For.
+      TRUST_PROXY: "${TRUST_PROXY:-}"
       # Minutes a Host token may sit unused before the Host password is asked again.
       HOST_TOKEN_TIMEOUT_MINUTES: "${HOST_TOKEN_TIMEOUT_MINUTES:-120}"
     volumes:

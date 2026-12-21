@@ -3,7 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-PORT="${PORT:-3000}"
+# The port published on the host. 80 is the default, so addresses read http://192.168.1.20/play without a port.
+PORT="${PORT:-80}"
+PORT_SUFFIX=""
+[[ "$PORT" == "80" ]] || PORT_SUFFIX=":$PORT"
 
 detect_lan_ip() {
   local ip=""
@@ -21,10 +24,10 @@ detect_lan_ip() {
 if [[ -z "${BASE_URL:-}" ]]; then
   ip="$(detect_lan_ip)"
   if [[ -z "$ip" ]]; then
-    echo "Could not detect a LAN IP. Set BASE_URL, e.g. BASE_URL=http://192.168.1.20:$PORT $0" >&2
+    echo "Could not detect a LAN IP. Set BASE_URL, e.g. BASE_URL=http://192.168.1.20$PORT_SUFFIX $0" >&2
     exit 1
   fi
-  BASE_URL="http://$ip:$PORT"
+  BASE_URL="http://$ip$PORT_SUFFIX"
 fi
 HOST_UID="$(id -u)"
 HOST_GID="$(id -g)"
@@ -32,7 +35,10 @@ export BASE_URL PORT HOST_UID HOST_GID
 
 command -v docker >/dev/null || { echo "Docker is required." >&2; exit 1; }
 mkdir -p data
-docker compose up -d --build
+docker compose up -d --build || {
+  echo "Could not start the app. If port $PORT is already in use, pick another one, e.g. PORT=8080 $0" >&2
+  exit 1
+}
 
 echo "Waiting for the app to become healthy..."
 for _ in $(seq 1 60); do
