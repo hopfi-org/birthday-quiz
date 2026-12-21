@@ -11,6 +11,8 @@ export async function addQuestion(page: Page, q: { text: string; options: string
   await page.getByLabel(`Option ${q.correct + 1} is correct`).check();
   if (q.seconds) await page.getByLabel("Time limit (seconds)").fill(String(q.seconds));
   await page.getByRole("button", { name: "Add Question", exact: true }).last().click();
+  // The form closes once the server has stored the Question: wait, so a following call starts from a settled page.
+  await page.getByLabel("Question text").waitFor({ state: "detached" });
 }
 
 /** Adds a true/false Question through the Host editor. */

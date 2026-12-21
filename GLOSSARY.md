@@ -37,7 +37,7 @@ A prepared item in a Quiz with question text, a background picture, answer optio
 _Avoid_: Prepared question, item
 
 **Language**:
-English or German, chosen by the Host when creating a Quiz and changeable later. It decides the language of everything Players and the audience see (Player View, Presenter Screen, built-in Alias pool). Question texts are never translated. A Game copies the Language of its Quiz, so changing it affects only future Games.
+English or German, chosen by the Host when creating a Quiz and changeable later. It decides the language of everything Players and the audience see (Player View, Presenter Screen, built-in Alias pool, server messages) and of the Host editor inside the Quiz; the Host editor outside a Quiz follows the browser language. Host-authored content (Question texts, Aliases) is never translated. A Game copies the Language of its Quiz, so changing it affects only future Games.
 _Avoid_: Locale, translation
 
 **Ad Hoc Question**:

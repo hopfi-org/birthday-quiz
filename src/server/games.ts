@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { inTransaction } from "./db.ts";
+import type { Language } from "./language.ts";
 
 export type GameStatus = "lobby" | "running" | "finished";
 
@@ -9,6 +10,8 @@ export interface GameInfo {
   title: string;
   status: GameStatus;
   quizId: string;
+  /** Copied from the Quiz when the Game started; later Quiz edits never change it. */
+  language: Language;
   joinUrl: string;
   questionCount: number;
 }
@@ -25,8 +28,8 @@ export class Games {
 
   /** Copies the Quiz's Questions (with images) and Host-authored Aliases into a new Game. Undefined if the Quiz has no Questions. */
   start(quizId: string): { id: string; joinUrl: string } | undefined {
-    const quiz = this.db.prepare("SELECT title, adhoc_count FROM quizzes WHERE id = ?").get(quizId) as
-      | { title: string; adhoc_count: number }
+    const quiz = this.db.prepare("SELECT title, adhoc_count, language FROM quizzes WHERE id = ?").get(quizId) as
+      | { title: string; adhoc_count: number; language: Language }
       | undefined;
     if (!quiz) return undefined;
     const questions = this.db
@@ -40,8 +43,8 @@ export class Games {
     const id = randomBytes(6).toString("hex");
     inTransaction(this.db, () => {
       this.db
-        .prepare("INSERT INTO games (id, quiz_id, title, created_at, adhoc_total) VALUES (?, ?, ?, ?, ?)")
-        .run(id, quizId, quiz.title, new Date().toISOString(), quiz.adhoc_count);
+        .prepare("INSERT INTO games (id, quiz_id, title, created_at, adhoc_total, language) VALUES (?, ?, ?, ?, ?, ?)")
+        .run(id, quizId, quiz.title, new Date().toISOString(), quiz.adhoc_count, quiz.language);
       const insertQuestion = this.db.prepare(
         `INSERT INTO game_questions
            (game_id, position, kind, text, options, correct_index, time_limit_seconds, image, image_type, image_id)
@@ -68,17 +71,18 @@ export class Games {
   find(id: string): GameInfo | undefined {
     const row = this.db
       .prepare(
-        `SELECT g.id, g.title, g.status, g.quiz_id,
+        `SELECT g.id, g.title, g.status, g.quiz_id, g.language,
                 (SELECT COUNT(*) FROM game_questions WHERE game_id = g.id AND position > 0) AS question_count
          FROM games g WHERE g.id = ?`,
       )
-      .get(id) as { id: string; title: string; status: GameStatus; quiz_id: string; question_count: number } | undefined;
+      .get(id) as { id: string; title: string; status: GameStatus; quiz_id: string; language: Language; question_count: number } | undefined;
     return (
       row && {
         id: row.id,
         title: row.title,
         status: row.status,
         quizId: row.quiz_id,
+        language: row.language,
         joinUrl: this.joinUrl(row.id),
         questionCount: row.question_count,
       }

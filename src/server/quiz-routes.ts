@@ -1,6 +1,8 @@
-import { Hono, type MiddlewareHandler } from "hono";
+import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { Alias } from "./alias-pool.ts";
+import { isLanguage, requestLanguage } from "./language.ts";
+import { type Messages, messages } from "./messages.ts";
 import { MAX_UPLOAD_BYTES, processImage } from "./images.ts";
 import type { Games } from "./games.ts";
 import { Questions, type QuestionInput, TRUE_FALSE_OPTIONS } from "./questions.ts";
@@ -36,47 +38,47 @@ const DEFAULT_TIME_LIMIT_SECONDS = 20;
 const TIME_LIMIT_RANGE = [5, 120] as const;
 
 /** Returns the validated Question, or an error message for the Host. */
-function parseQuestion(body: any): QuestionInput | string {
+function parseQuestion(body: any, m: Messages): QuestionInput | string {
   const kind = body?.kind ?? "multiple_choice";
-  if (kind !== "multiple_choice" && kind !== "true_false") return "The Question must be multiple choice or true/false";
+  if (kind !== "multiple_choice" && kind !== "true_false") return m.questionKind;
   const questionText = text(body?.text, MAX_QUESTION_LENGTH);
-  if (!questionText) return `The question text is required (up to ${MAX_QUESTION_LENGTH} characters)`;
-  const timeLimit = parseTimeLimit(body.timeLimitSeconds);
+  if (!questionText) return m.questionTextRequired(MAX_QUESTION_LENGTH);
+  const timeLimit = parseTimeLimit(body.timeLimitSeconds, m);
   if (typeof timeLimit === "string") return timeLimit;
   if (kind === "true_false") {
-    if (body.correctIndex !== 0 && body.correctIndex !== 1) return "Mark True or False as the correct answer";
+    if (body.correctIndex !== 0 && body.correctIndex !== 1) return m.markTrueOrFalse;
     return { kind, text: questionText, options: TRUE_FALSE_OPTIONS, correctIndex: body.correctIndex, timeLimitSeconds: timeLimit };
   }
   const raw: unknown = body.options;
   if (!Array.isArray(raw) || raw.length < MIN_OPTIONS || raw.length > MAX_OPTIONS)
-    return `Give ${MIN_OPTIONS} to ${MAX_OPTIONS} answer options`;
+    return m.optionCount(MIN_OPTIONS, MAX_OPTIONS);
   const options = raw.map((o) => text(o, MAX_OPTION_LENGTH));
-  if (options.some((o) => o === undefined)) return `Every answer option needs text (up to ${MAX_OPTION_LENGTH} characters)`;
+  if (options.some((o) => o === undefined)) return m.optionTextRequired(MAX_OPTION_LENGTH);
   const correctIndex = body.correctIndex;
   if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length)
-    return "Mark one of the answer options as correct";
+    return m.markCorrectOption;
   return { kind, text: questionText, options: options as string[], correctIndex, timeLimitSeconds: timeLimit };
 }
 
 /** The time limit in seconds (the default when absent), or an error message for the Host. */
-function parseTimeLimit(value: unknown): number | string {
+function parseTimeLimit(value: unknown, m: Messages): number | string {
   const seconds = value ?? DEFAULT_TIME_LIMIT_SECONDS;
   if (typeof seconds !== "number" || !Number.isInteger(seconds) || seconds < TIME_LIMIT_RANGE[0] || seconds > TIME_LIMIT_RANGE[1])
-    return `The time limit must be ${TIME_LIMIT_RANGE[0]} to ${TIME_LIMIT_RANGE[1]} seconds`;
+    return m.timeLimitRange(TIME_LIMIT_RANGE[0], TIME_LIMIT_RANGE[1]);
   return seconds;
 }
 
 /** Returns the validated Aliases, or an error message for the Host. */
-function parseAliases(raw: unknown): Alias[] | string {
-  if (!Array.isArray(raw) || raw.length > MAX_ALIASES) return `Give a list of up to ${MAX_ALIASES} Aliases`;
+function parseAliases(raw: unknown, m: Messages): Alias[] | string {
+  if (!Array.isArray(raw) || raw.length > MAX_ALIASES) return m.aliasList(MAX_ALIASES);
   const aliases: Alias[] = [];
   const seen = new Set<string>();
   for (const item of raw) {
     const name = text(item?.name, MAX_ALIAS_NAME_LENGTH);
     const icon = text(item?.icon, MAX_ALIAS_ICON_LENGTH);
-    if (!name) return `Every Alias needs a name (up to ${MAX_ALIAS_NAME_LENGTH} characters)`;
-    if (!icon) return `Every Alias needs an icon`;
-    if (seen.has(name.toLowerCase())) return `Two Aliases are both called "${name}"`;
+    if (!name) return m.aliasNameRequired(MAX_ALIAS_NAME_LENGTH);
+    if (!icon) return m.aliasIconRequired;
+    if (seen.has(name.toLowerCase())) return m.aliasDuplicate(name);
     seen.add(name.toLowerCase());
     aliases.push({ name, icon });
   }
@@ -85,13 +87,17 @@ function parseAliases(raw: unknown): Alias[] | string {
 
 export function quizRoutes(quizzes: Quizzes, questions: Questions, games: Games): Hono {
   const routes = new Hono();
+  /** Screens outside a Quiz (list, create, login) speak the browser's language. */
+  const browserMessages = (c: Context) => messages(requestLanguage(c.req.raw.headers));
+  /** Inside a Quiz, messages are in the Quiz's Language. */
+  const quizMessages = (c: Context) => messages(quizzes.languageOf(c.req.param("id") ?? ""));
   const failedLogins = new Map<string, { count: number; windowEnds: number }>();
 
   /** Every route under /api/quizzes/:id except login needs this Quiz's Host token. */
   const requireHost: MiddlewareHandler = async (c, next) => {
     const id = c.req.param("id") ?? "";
     const token = c.req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-    if (!token || !quizzes.tokenOpens(id, token)) return c.json({ error: "Host password required" }, 401);
+    if (!token || !quizzes.tokenOpens(id, token)) return c.json({ error: browserMessages(c).hostPasswordRequired }, 401);
     await next();
   };
 
@@ -99,12 +105,13 @@ export function quizRoutes(quizzes: Quizzes, questions: Questions, games: Games)
 
   routes.post("/", async (c) => {
     const body = await bodyOf(c);
+    const m = browserMessages(c);
     const title = text(body.title, MAX_TITLE_LENGTH);
     const password = typeof body.password === "string" ? body.password : "";
-    if (!title) return c.json({ error: "A title is required" }, 400);
-    if (password.length < MIN_PASSWORD_LENGTH)
-      return c.json({ error: `The password needs at least ${MIN_PASSWORD_LENGTH} characters` }, 400);
-    return c.json(await quizzes.create(title, password), 201);
+    if (!title) return c.json({ error: m.titleRequired }, 400);
+    if (password.length < MIN_PASSWORD_LENGTH) return c.json({ error: m.passwordTooShort(MIN_PASSWORD_LENGTH) }, 400);
+    if (body.language !== undefined && !isLanguage(body.language)) return c.json({ error: m.invalidLanguage }, 400);
+    return c.json(await quizzes.create(title, password, body.language), 201);
   });
 
   routes.post("/:id/login", async (c) => {
@@ -114,11 +121,11 @@ export function quizRoutes(quizzes: Quizzes, questions: Questions, games: Games)
     let failures = failedLogins.get(id);
     if (!failures || failures.windowEnds <= now) failures = { count: 0, windowEnds: now + LOGIN_WINDOW_MS };
     if (failures.count >= MAX_FAILED_LOGINS)
-      return c.json({ error: "Too many wrong passwords. Try again in a few minutes." }, 429);
+      return c.json({ error: browserMessages(c).tooManyLogins }, 429);
     const token = await quizzes.login(id, typeof body.password === "string" ? body.password : "");
     if (token) return c.json({ token });
     failedLogins.set(id, { ...failures, count: failures.count + 1 });
-    return c.json({ error: "Wrong password" }, 401);
+    return c.json({ error: browserMessages(c).wrongPassword }, 401);
   });
 
   routes.use("/:id", requireHost);
@@ -126,32 +133,36 @@ export function quizRoutes(quizzes: Quizzes, questions: Questions, games: Games)
 
   routes.get("/:id", (c) => {
     const quiz = quizzes.find(c.req.param("id"));
-    return quiz ? c.json({ ...quiz, questions: questions.list(quiz.id) }) : c.json({ error: "Not found" }, 404);
+    return quiz ? c.json({ ...quiz, questions: questions.list(quiz.id) }) : c.json({ error: quizMessages(c).notFound }, 404);
   });
 
   routes.patch("/:id", async (c) => {
     const body = await bodyOf(c);
     const id = c.req.param("id");
+    const m = quizMessages(c);
     const hasTitle = body.title !== undefined;
     const hasCount = body.adHocCount !== undefined;
     const title = text(body.title, MAX_TITLE_LENGTH);
-    if (hasTitle && !title) return c.json({ error: "A title is required" }, 400);
+    if (hasTitle && !title) return c.json({ error: m.titleRequired }, 400);
     const count = body.adHocCount;
     if (hasCount && (!Number.isInteger(count) || count < 0 || count > MAX_AD_HOC_QUESTIONS))
-      return c.json({ error: `The number of Ad Hoc Questions must be 0 to ${MAX_AD_HOC_QUESTIONS}` }, 400);
+      return c.json({ error: m.adHocCountRange(MAX_AD_HOC_QUESTIONS) }, 400);
     const hasExpected = body.expectedPlayers !== undefined;
     const expected = body.expectedPlayers;
     if (hasExpected && (!Number.isInteger(expected) || expected < 0 || expected > MAX_EXPECTED_PLAYERS))
-      return c.json({ error: `The number of expected Players must be 0 to ${MAX_EXPECTED_PLAYERS}` }, 400);
-    if (!hasTitle && !hasCount && !hasExpected) return c.json({ error: "Nothing to change" }, 400);
+      return c.json({ error: m.expectedPlayersRange(MAX_EXPECTED_PLAYERS) }, 400);
+    const hasLanguage = body.language !== undefined;
+    if (hasLanguage && !isLanguage(body.language)) return c.json({ error: m.invalidLanguage }, 400);
+    if (!hasTitle && !hasCount && !hasExpected && !hasLanguage) return c.json({ error: m.nothingToChange }, 400);
     if (title) quizzes.rename(id, title);
+    if (hasLanguage) quizzes.setLanguage(id, body.language);
     if (hasCount) quizzes.setAdHocCount(id, count);
     if (hasExpected) quizzes.setExpectedPlayers(id, expected);
     return c.json(quizzes.find(id));
   });
 
   routes.put("/:id/aliases", async (c) => {
-    const aliases = parseAliases((await bodyOf(c)).aliases);
+    const aliases = parseAliases((await bodyOf(c)).aliases, quizMessages(c));
     if (typeof aliases === "string") return c.json({ error: aliases }, 400);
     quizzes.setAliases(c.req.param("id"), aliases);
     return c.json(aliases);
@@ -159,14 +170,14 @@ export function quizRoutes(quizzes: Quizzes, questions: Questions, games: Games)
 
   routes.post("/:id/games", (c) => {
     const game = games.start(c.req.param("id"));
-    return game ? c.json(game, 201) : c.json({ error: "Add at least one Question before starting a Game" }, 400);
+    return game ? c.json(game, 201) : c.json({ error: quizMessages(c).addQuestionFirst }, 400);
   });
 
   routes.post("/:id/questions", async (c) => {
-    const input = parseQuestion(await bodyOf(c));
+    const input = parseQuestion(await bodyOf(c), quizMessages(c));
     if (typeof input === "string") return c.json({ error: input }, 400);
     if (questions.list(c.req.param("id")).length >= MAX_QUESTIONS_PER_QUIZ)
-      return c.json({ error: `A Quiz can have at most ${MAX_QUESTIONS_PER_QUIZ} Questions` }, 400);
+      return c.json({ error: quizMessages(c).tooManyQuestions(MAX_QUESTIONS_PER_QUIZ) }, 400);
     return c.json(questions.add(c.req.param("id"), input), 201);
   });
 
@@ -175,43 +186,43 @@ export function quizRoutes(quizzes: Quizzes, questions: Questions, games: Games)
     const body = await bodyOf(c);
     const order: unknown = body.order;
     if (!Array.isArray(order) || !order.every(Number.isInteger) || !questions.reorder(c.req.param("id"), order))
-      return c.json({ error: "The order must list every Question of the Quiz exactly once" }, 400);
+      return c.json({ error: quizMessages(c).badOrder }, 400);
     return c.json(questions.list(c.req.param("id")));
   });
 
   routes.put("/:id/questions/:questionId", async (c) => {
-    const input = parseQuestion(await bodyOf(c));
+    const input = parseQuestion(await bodyOf(c), quizMessages(c));
     if (typeof input === "string") return c.json({ error: input }, 400);
     const updated = questions.update(c.req.param("id"), Number(c.req.param("questionId")), input);
-    return updated ? c.json(updated) : c.json({ error: "Not found" }, 404);
+    return updated ? c.json(updated) : c.json({ error: quizMessages(c).notFound }, 404);
   });
 
   routes.delete("/:id/questions/:questionId", (c) =>
     questions.remove(c.req.param("id"), Number(c.req.param("questionId")))
       ? c.body(null, 204)
-      : c.json({ error: "Not found" }, 404),
+      : c.json({ error: quizMessages(c).notFound }, 404),
   );
 
   routes.put(
     "/:id/questions/:questionId/image",
     bodyLimit({
       maxSize: MAX_UPLOAD_BYTES,
-      onError: (c) => c.json({ error: `Images can be at most ${MAX_UPLOAD_BYTES / 1024 / 1024} MB` }, 413),
+      onError: (c) => c.json({ error: quizMessages(c).imageTooLarge(MAX_UPLOAD_BYTES / 1024 / 1024) }, 413),
     }),
     async (c) => {
       const questionId = Number(c.req.param("questionId"));
-      if (!questions.get(c.req.param("id"), questionId)) return c.json({ error: "Not found" }, 404);
+      if (!questions.get(c.req.param("id"), questionId)) return c.json({ error: quizMessages(c).notFound }, 404);
       const image = await processImage(Buffer.from(await c.req.arrayBuffer())).catch(() => undefined);
-      if (!image) return c.json({ error: "That file is not a usable image (try a JPEG or PNG)" }, 400);
+      if (!image) return c.json({ error: quizMessages(c).badImage }, 400);
       const updated = questions.setImage(c.req.param("id"), questionId, image);
-      return updated ? c.json(updated) : c.json({ error: "Not found" }, 404);
+      return updated ? c.json(updated) : c.json({ error: quizMessages(c).notFound }, 404);
     },
   );
 
   routes.delete("/:id/questions/:questionId/image", (c) =>
     questions.clearImage(c.req.param("id"), Number(c.req.param("questionId")))
       ? c.body(null, 204)
-      : c.json({ error: "Not found" }, 404),
+      : c.json({ error: quizMessages(c).notFound }, 404),
   );
 
   return routes;

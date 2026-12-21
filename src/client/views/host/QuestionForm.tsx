@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import type { QuestionData } from "../../api.ts";
+import { useT } from "../../i18n.tsx";
 
 type Input = Omit<QuestionData, "id" | "imageUrl">;
 
@@ -13,6 +14,7 @@ export function QuestionForm(props: {
   onSubmit: (input: Input) => Promise<void>;
   onCancel?: () => void;
 }) {
+  const t = useT();
   const [kind, setKind] = useState<Input["kind"]>(props.initial?.kind ?? "multiple_choice");
   const [text, setText] = useState(props.initial?.text ?? "");
   // A true/false Question's options are fixed, so they are not kept as the multiple-choice options.
@@ -34,7 +36,7 @@ export function QuestionForm(props: {
       }}
     >
       <label>
-        Question type
+        {t.questionType}
         <select
           value={kind}
           onChange={(e) => {
@@ -42,45 +44,45 @@ export function QuestionForm(props: {
             setCorrectIndex(0);
           }}
         >
-          <option value="multiple_choice">Multiple choice</option>
-          <option value="true_false">True/false</option>
+          <option value="multiple_choice">{t.multipleChoice}</option>
+          <option value="true_false">{t.trueFalse}</option>
         </select>
       </label>
       <label>
-        Question text
+        {t.questionText}
         <textarea value={text} onInput={(e) => setText(e.currentTarget.value)} required maxLength={300} rows={2} />
       </label>
       {kind === "true_false" ? (
         <fieldset>
-          <legend>Correct answer</legend>
-          {["True", "False"].map((label, i) => (
-            <label class="check" key={label}>
+          <legend>{t.correctAnswer}</legend>
+          {[t.trueLabel, t.falseLabel].map((label, i) => (
+            <label class="check" key={i}>
               <input type="radio" name="correct-tf" checked={correctIndex === i} onChange={() => setCorrectIndex(i)} />
-              {label} is correct
+              {t.isCorrect(label)}
             </label>
           ))}
         </fieldset>
       ) : (
       <fieldset>
-        <legend>Answer options (select the correct one)</legend>
+        <legend>{t.answerOptions}</legend>
         {options.map((option, i) => (
           <div class="option" key={i}>
             <input
               type="radio"
               name="correct"
-              aria-label={`Option ${i + 1} is correct`}
+              aria-label={t.optionIsCorrect(i + 1)}
               checked={correctIndex === i}
               onChange={() => setCorrectIndex(i)}
             />
             <input
-              aria-label={`Option ${i + 1}`}
+              aria-label={t.option(i + 1)}
               value={option}
               onInput={(e) => setOption(i, e.currentTarget.value)}
               required
               maxLength={100}
             />
             {options.length > MIN_OPTIONS && (
-              <button type="button" aria-label={`Remove option ${i + 1}`} onClick={() => removeOption(i)}>
+              <button type="button" aria-label={t.removeOption(i + 1)} onClick={() => removeOption(i)}>
                 ✕
               </button>
             )}
@@ -88,13 +90,13 @@ export function QuestionForm(props: {
         ))}
         {options.length < MAX_OPTIONS && (
           <button type="button" onClick={() => setOptions([...options, ""])}>
-            Add option
+            {t.addOption}
           </button>
         )}
       </fieldset>
       )}
       <label>
-        Time limit (seconds)
+        {t.timeLimitSeconds}
         <input
           type="number"
           min={5}
@@ -107,7 +109,7 @@ export function QuestionForm(props: {
       <button type="submit">{props.submitLabel}</button>
       {props.onCancel && (
         <button type="button" onClick={props.onCancel}>
-          Cancel
+          {t.cancel}
         </button>
       )}
     </form>

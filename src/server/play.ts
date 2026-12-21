@@ -1,5 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { inTransaction } from "./db.ts";
+import type { Language } from "./language.ts";
+import { messages } from "./messages.ts";
 
 export type Phase = "lobby" | "question" | "closed" | "revealed" | "leaderboard" | "finished";
 
@@ -64,6 +66,7 @@ interface GameRow {
   adhoc_total: number;
   adhoc_used: number;
   adhoc_slot: number;
+  language: Language;
 }
 
 /** What the Host can ask `advance` to do besides "the next phase". */
@@ -105,7 +108,7 @@ export class Play {
 
   private game(gameId: string): GameRow {
     return this.db
-      .prepare("SELECT phase, position, question_opened_at, adhoc_total, adhoc_used, adhoc_slot FROM games WHERE id = ?")
+      .prepare("SELECT phase, position, question_opened_at, adhoc_total, adhoc_used, adhoc_slot, language FROM games WHERE id = ?")
       .get(gameId) as unknown as GameRow;
   }
 
@@ -248,7 +251,7 @@ export class Play {
         question && game.phase !== "finished"
           ? {
               text: question.text,
-              options: JSON.parse(question.options),
+              options: this.optionsOf(question, game.language),
               imageUrl: question.image_id ? `/api/images/${question.image_id}` : null,
               timeLimitSeconds: question.time_limit_seconds,
               openedAt: game.question_opened_at!,
@@ -260,6 +263,15 @@ export class Play {
       adHocLeft: game.adhoc_total - game.adhoc_used,
       leaderboard: game.phase === "leaderboard" || game.phase === "finished" ? this.leaderboard(gameId) : null,
     };
+  }
+
+  /** The answer options as shown: the fixed True/False ones are in the Game's Language, Host-authored ones as written. */
+  private optionsOf(question: QuestionRow, language: Language): string[] {
+    if (question.kind === "true_false" || question.kind === "ad_hoc") {
+      const m = messages(language);
+      return [m.trueLabel, m.falseLabel];
+    }
+    return JSON.parse(question.options);
   }
 
   /** Players by Score, best first; equal Scores share a rank (1, 1, 3). */

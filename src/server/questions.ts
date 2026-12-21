@@ -5,7 +5,7 @@ import type { StoredImage } from "./images.ts";
 
 export type QuestionKind = "multiple_choice" | "true_false";
 
-/** The fixed options of a true/false Question; the correct index is 0 for True, 1 for False. */
+/** The fixed options of a true/false Question, as stored (screens show them in the Game's Language); the correct index is 0 for True, 1 for False. */
 export const TRUE_FALSE_OPTIONS = ["True", "False"];
 
 export interface QuestionInput {

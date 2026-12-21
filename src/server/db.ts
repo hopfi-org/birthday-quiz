@@ -108,6 +108,9 @@ export function openDatabase(path: string): DatabaseSync {
   // Ad Hoc mode: the Quiz's number of slots, copied into each Game with how many were used and which one is on screen.
   addColumn(db, "quizzes", "adhoc_count", "INTEGER NOT NULL DEFAULT 0");
   addColumn(db, "quizzes", "expected_players", "INTEGER NOT NULL DEFAULT 0");
+  // Language of a Quiz ('en' or 'de'); a Game copies it when started. Existing rows are English.
+  addColumn(db, "quizzes", "language", "TEXT NOT NULL DEFAULT 'en'");
+  addColumn(db, "games", "language", "TEXT NOT NULL DEFAULT 'en'");
   addColumn(db, "games", "adhoc_total", "INTEGER NOT NULL DEFAULT 0");
   addColumn(db, "games", "adhoc_used", "INTEGER NOT NULL DEFAULT 0");
   addColumn(db, "games", "adhoc_slot", "INTEGER NOT NULL DEFAULT 0");
