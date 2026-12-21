@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "docs:screenshots": "npm run build && tsx scripts/docs-screenshots.ts",
     "test:all": "npm run typecheck && npm test && npm run build && npm run test:e2e"
   },
   "dependencies": {

@@ -1,4 +1,4 @@
-import { randomInt } from "node:crypto";
+import { randomInt } from "./random.ts";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";

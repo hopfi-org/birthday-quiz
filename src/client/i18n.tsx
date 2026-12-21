@@ -10,6 +10,7 @@ export const LANGUAGE_NAMES: Record<Language, string> = { en: "English", de: "De
 const en = {
   appTitle: "Birthday Quiz",
   hostEditor: "Host editor",
+  help: "Help",
   presenterScreen: "Presenter Screen",
   playerView: "Player View",
   loading: "Loading…",
@@ -154,6 +155,7 @@ export type Messages = typeof en;
 const de: Messages = {
   appTitle: "Geburtstagsquiz",
   hostEditor: "Host-Editor",
+  help: "Hilfe",
   presenterScreen: "Präsentationsbildschirm",
   playerView: "Spieleransicht",
   loading: "Lädt…",

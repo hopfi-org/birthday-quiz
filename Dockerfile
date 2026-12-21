@@ -12,6 +12,8 @@ ENV NODE_ENV=production DATA_DIR=/app/data
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY src/server ./src/server
+# The Host guide (pages and screenshots) is served as plain files at /help/<language>.
+COPY src/client/help ./src/client/help
 COPY --from=build /app/dist/client ./dist/client
 RUN mkdir -p /app/data && chown node:node /app/data
 # Run unprivileged. docker-compose.yml overrides the uid so files in data/ belong to the host user.

@@ -1,4 +1,4 @@
-import { randomInt } from "node:crypto";
+import { randomInt } from "./random.ts";
 import type { Language } from "./language.ts";
 
 const ADJECTIVES = [

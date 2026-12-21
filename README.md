@@ -2,7 +2,7 @@
 
 A live party quiz: the Host runs it on a beamer (Presenter Screen), Players answer on their phones. Terms are defined in [GLOSSARY.md](GLOSSARY.md); decisions in [docs/adr/](docs/adr/).
 
-How to prepare a Quiz and run a Game is explained in the Host guide inside the app (see [#23](https://github.com/hopfi-org/birthday-quiz/issues/23)). This README covers installation.
+How to prepare a Quiz and run a Game is explained in the Host guide inside the app: open the Host editor and follow the **Help** link, or go to `/help/en` (English) or `/help/de` (Deutsch). This README covers installation.
 
 ## Install and run (Docker)
 
@@ -64,6 +64,8 @@ npm ci
 npm run dev:server   # API on :3000
 npm run dev:client   # Vite on :5173, proxies /api
 ```
+
+The Host guide lives in `src/client/help/` (`en.html`, `de.html`, screenshots in `img/<language>/`). After changing a screen, regenerate its screenshots with `npm run docs:screenshots` (builds, starts the app on a temporary data directory with a fictional demo Quiz, needs `npx playwright install chromium`) and commit the changed PNGs. A second run produces identical files.
 
 ## Test
 

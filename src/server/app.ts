@@ -7,6 +7,7 @@ import { latestTick } from "./db.ts";
 import { GameHub } from "./game-hub.ts";
 import { gameRoutes } from "./game-routes.ts";
 import { Games } from "./games.ts";
+import { isLanguage } from "./language.ts";
 import { Play } from "./play.ts";
 import { Players } from "./players.ts";
 import { quizRoutes } from "./quiz-routes.ts";
@@ -23,6 +24,8 @@ export interface AppOptions {
   now?: () => number;
   /** Directory with the built front end; omitted in tests. */
   clientDir?: string;
+  /** Directory with the Host guide (`en.html`, `de.html`, `img/<language>/*.png`); without it `/help/*` is not served. */
+  helpDir?: string;
   /** How long a Host token may sit idle before it stops working, in ms (default 2 hours). */
   hostTokenTimeoutMs?: number;
   /** Believe X-Forwarded-For when telling clients apart (only behind a reverse proxy). */
@@ -33,7 +36,7 @@ const PURGE_INTERVAL_MS = 10 * 60_000;
 
 const VIEW_PATHS = ["/host", "/present", "/play"];
 
-export function createApp({ db, hub, baseUrl, clientDir, now, hostTokenTimeoutMs, trustProxy }: AppOptions): Hono {
+export function createApp({ db, hub, baseUrl, clientDir, helpDir, now, hostTokenTimeoutMs, trustProxy }: AppOptions): Hono {
   const app = new Hono();
 
   app.get("/api/health", (c) => {
@@ -68,6 +71,24 @@ export function createApp({ db, hub, baseUrl, clientDir, now, hostTokenTimeoutMs
       subscribe: (notify) => hub.subscribe(() => notify()),
     }),
   );
+
+  if (helpDir) {
+    // The guide borrows the app's stylesheet, whose file name changes with every build.
+    const indexPath = clientDir && join(clientDir, "index.html");
+    const appCss = (indexPath && existsSync(indexPath) ? /<link[^>]*rel="stylesheet"[^>]*>/.exec(readFileSync(indexPath, "utf8"))?.[0] : "") ?? "";
+    app.get("/help/img/:language/:name", (c) => {
+      const { language, name } = c.req.param();
+      const file = join(helpDir, "img", language, name);
+      if (!isLanguage(language) || !/^[\w-]+\.png$/.test(name) || !existsSync(file)) return c.json({ error: "Not found" }, 404);
+      return c.body(readFileSync(file) as Uint8Array<ArrayBuffer>, 200, { "content-type": "image/png" });
+    });
+    app.get("/help/:language", (c) => {
+      const language = c.req.param("language");
+      const file = join(helpDir, `${language}.html`);
+      if (!isLanguage(language) || !existsSync(file)) return c.json({ error: "Not found" }, 404);
+      return c.html(readFileSync(file, "utf8").replace("<!--app-css-->", appCss));
+    });
+  }
 
   if (clientDir && existsSync(join(clientDir, "index.html"))) {
     const indexHtml = readFileSync(join(clientDir, "index.html"), "utf8");
