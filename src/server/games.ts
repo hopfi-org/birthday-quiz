@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { randomHex } from "./random.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { freeJoinCode, inTransaction } from "./db.ts";
 import type { Language } from "./language.ts";
@@ -44,7 +45,7 @@ export class Games {
       .all(quizId) as Record<string, any>[];
     if (questions.length === 0) return undefined;
 
-    const id = randomBytes(6).toString("hex");
+    const id = randomHex(6);
     inTransaction(this.db, () => {
       this.db
         .prepare("INSERT INTO games (id, quiz_id, title, created_at, adhoc_total, language, join_code) VALUES (?, ?, ?, ?, ?, ?, ?)")

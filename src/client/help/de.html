@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Host-Anleitung – Geburtstagsquiz</title>
+  <!--app-css-->
+</head>
+<body>
+<main class="guide">
+  <p class="guide-lang"><a href="/help/en" hreflang="en" lang="en">English</a> · <strong>Deutsch</strong></p>
+  <h1>Host-Anleitung</h1>
+  <p>Diese Anleitung zeigt, wie du zu Hause ein Quiz vorbereitest und auf der Feier ein Spiel durchführst. Du bist der <em>Host</em>: Du bereitest das Quiz im Host-Editor vor, zeigst den Präsentationsbildschirm per Beamer, und deine Gäste (die <em>Spieler</em>) antworten auf ihren Handys. Die Installation der App steht in der README.</p>
+  <ol class="guide-toc">
+    <li><a href="#create">Quiz erstellen</a></li>
+    <li><a href="#editor">Der Quiz-Editor</a></li>
+    <li><a href="#questions">Fragen</a></li>
+    <li><a href="#ad-hoc">Ad-hoc-Fragen</a></li>
+    <li><a href="#aliases">Aliase</a></li>
+    <li><a href="#start">Spiel starten</a></li>
+    <li><a href="#join">So treten Spieler bei</a></li>
+    <li><a href="#run">Das Spiel durchführen</a></li>
+    <li><a href="#scoring">Punkte</a></li>
+    <li><a href="#leaderboard">Rangliste</a></li>
+    <li><a href="#winner">Der Gewinner</a></li>
+  </ol>
+
+  <h2 id="create">Quiz erstellen</h2>
+  <p>Öffne den Host-Editor (<code>/host</code>), gib einen Titel und ein Host-Passwort ein, wähle die <strong>Sprache</strong> und drücke <em>Quiz erstellen</em>.</p>
+  <ul>
+    <li>Die Sprache ist Englisch oder Deutsch. Sie bestimmt, was Spieler und Publikum sehen (Spieleransicht, Präsentationsbildschirm, eingebaute Alias-Namen), und die Sprache des Host-Editors innerhalb des Quiz. Du kannst sie später ändern; ein Spiel behält die Sprache, mit der es gestartet wurde.</li>
+    <li>Das Passwort schützt das Quiz. Du brauchst es, um das Quiz zu bearbeiten und den Präsentationsbildschirm zu öffnen. Wähle eines, das du dir merkst: Es gibt keine Zurücksetzung.</li>
+    <li>Deine eigenen Texte (Fragetexte, Aliase) werden nie übersetzt.</li>
+  </ul>
+  <img src="/help/img/de/quiz-list.png" alt="Der Host-Editor mit dem Formular zum Erstellen eines Quiz" width="1100">
+
+  <h2 id="editor">Der Quiz-Editor</h2>
+  <p>Nach dem Erstellen landest du im Editor des Quiz. Oben kannst du das Quiz umbenennen, seine Sprache ändern und die Anzahl der Ad-hoc-Fragen festlegen. Darunter folgen die Aliase, die Schaltfläche <em>Spiel starten</em> und die Liste der Fragen. Mit <em>← Alle Quizze</em> kommst du zurück zur Liste. Wenn du später wiederkommst, fragt der Editor erneut nach dem Passwort.</p>
+  <img src="/help/img/de/quiz-editor.png" alt="Der Quiz-Editor mit Titel, Sprache und Anzahl der Ad-hoc-Fragen" width="1100">
+
+  <h2 id="questions">Fragen</h2>
+  <p>Drücke <em>Frage hinzufügen</em> und wähle den Typ:</p>
+  <ul>
+    <li><strong>Multiple Choice:</strong> ein Fragetext und 2 bis 6 Antwortmöglichkeiten. Wähle die richtige mit dem Auswahlknopf aus.</li>
+    <li><strong>Wahr/Falsch:</strong> eine Aussage; markiere, ob sie wahr oder falsch ist.</li>
+  </ul>
+  <p>Jede Frage hat ein <strong>Zeitlimit</strong> von 5 bis 120 Sekunden (standardmäßig 20). Die Spieler können antworten, bis es abgelaufen ist oder du die Antworten schließt.</p>
+  <p>Jede Frage in der Liste kann ein <strong>Hintergrundbild</strong> bekommen (zum Beispiel ein Foto der Hauptperson). Es wird auf dem Präsentationsbildschirm zusammen mit der Frage gezeigt. Große Bilder werden automatisch verkleinert. Mit den Schaltflächen an der Frage kannst du sie bearbeiten, nach oben oder unten schieben oder löschen. Die Reihenfolge der Liste ist die Reihenfolge im Spiel.</p>
+  <img src="/help/img/de/question-form.png" alt="Das Formular für eine neue Multiple-Choice-Frage" width="672">
+
+  <h2 id="ad-hoc">Ad-hoc-Fragen</h2>
+  <p>Ad-hoc-Fragen sind Wahr/Falsch-Plätze, deren Text nicht im Quiz gespeichert ist: Du liest die Aussage laut vor, zum Beispiel eine, die sich ein Gast gerade ausgedacht hat. Lege unter <em>Ad-hoc-Fragen</em> im Quiz-Editor fest, wie viele du möchtest (0 bis 20).</p>
+  <p>Drücke im Spiel nach einer Rangliste auf <em>Ad-hoc-Modus</em>. Die Spieler sehen auf ihren Handys nur <em>Wahr</em> und <em>Falsch</em>. Lies deine Aussage vor, drücke dann <em>Abstimmung schließen</em> und sage der App, ob <em>Wahr ist richtig</em> oder <em>Falsch ist richtig</em>. Mit <em>Nächste Ad-hoc-Frage</em> geht es weiter, mit <em>Zurück zum Quiz</em> mit den vorbereiteten Fragen.</p>
+
+  <h2 id="aliases">Aliase</h2>
+  <p>Jeder Spieler bekommt einen lustigen Namen mit Symbol, einen <em>Alias</em>, damit sich niemand anmelden muss und Gäste sich durch Zurufen zu erkennen geben können. Unter <em>Aliase</em> kannst du eigene schreiben (zum Beispiel Insider-Witze über die Gäste) und ein Symbol auswählen. Die Spieler bekommen zuerst deine Aliase; sind sie aufgebraucht, werden zufällige eingebaute Namen verwendet. Kein Alias wird doppelt vergeben.</p>
+  <p>Trage die Anzahl der <em>Erwarteten Spieler</em> ein: Der Editor zeigt dann, wie viele Aliase noch fehlen, damit es für alle reicht.</p>
+  <img src="/help/img/de/alias-editor.png" alt="Der Alias-Editor mit vier Aliasen und der Anzahl erwarteter Spieler" width="1100">
+
+  <h2 id="start">Spiel starten</h2>
+  <p>Drücke im Quiz-Editor <em>Spiel starten</em> (du brauchst mindestens eine Frage). Die App öffnet den Präsentationsbildschirm. Zeige ihn per Beamer: Öffne die Seite im Browser des Laptops, der am Beamer hängt, und schalte auf Vollbild.</p>
+  <p>Beim Start eines Spiels wird das <strong>Quiz kopiert</strong>. Spätere Änderungen am Quiz betreffen ein laufendes Spiel nicht. Du kannst dasselbe Quiz beliebig oft spielen.</p>
+
+  <h2 id="join">So treten Spieler bei</h2>
+  <p>Solange das Spiel auf seine erste Frage wartet, ist der Präsentationsbildschirm die Lobby. Er zeigt drei Wege zum Beitreten und die Namen der Spieler, die schon dabei sind:</p>
+  <ul>
+    <li><strong>QR-Code:</strong> Die Spieler scannen ihn mit der Handykamera. Die Handys müssen im selben WLAN sein wie dein Laptop.</li>
+    <li><strong>Adresse:</strong> Die Spieler öffnen die angezeigte Adresse im Browser (sie endet auf <code>/play</code>) …</li>
+    <li><strong>Spielcode:</strong> … und geben die 6-stellige Zahl daneben ein. Der Code gilt, bis das Spiel beendet ist.</li>
+  </ul>
+  <p>Auf dem Handy drückt ein Spieler <em>Dem Spiel beitreten</em> und bekommt einen Alias. Ein Paar oder eine Gruppe an einem Handy setzt den Haken bei <em>Wir sind ein Paar oder eine Gruppe an einem Handy</em>: Sie spielen als <strong>Team</strong>, antworten einmal und punkten als ein Spieler. Wer die Seite neu lädt oder später zurückkommt, bleibt im Spiel.</p>
+  <img src="/help/img/de/presenter-lobby.png" alt="Die Lobby des Präsentationsbildschirms mit QR-Code, Adresse, Spielcode und den fünf beigetretenen Spielern" width="1280">
+  <img src="/help/img/de/player-join.png" alt="Die Spieleransicht vor dem Beitritt, mit Team-Kästchen und Beitreten-Schaltfläche" width="412">
+
+  <h2 id="run">Das Spiel durchführen</h2>
+  <p>Du steuerst das Spiel mit den Schaltflächen am unteren Rand des Präsentationsbildschirms. Jede Frage durchläuft dieselben Schritte:</p>
+  <ol>
+    <li><em>Erste Frage zeigen</em> / <em>Nächste Frage</em>: Die Frage erscheint mit Countdown auf dem Beamer und als Antwort-Schaltflächen auf den Handys. Der Bildschirm zeigt, wie viele Spieler schon geantwortet haben.</li>
+    <li><em>Antworten schließen</em>: beendet die Abstimmung (du kannst auch den Ablauf des Countdowns abwarten).</li>
+    <li><em>Antwort aufdecken</em>: markiert die richtige Möglichkeit; jeder Spieler sieht auf dem Handy, ob er richtig lag.</li>
+    <li><em>Rangliste zeigen</em>: der bisherige Stand.</li>
+  </ol>
+  <p>Drücke nach der letzten Frage <em>Spiel beenden</em>. Der erste Tipp eines Spielers zählt; Antworten lassen sich nicht ändern.</p>
+  <img src="/help/img/de/presenter-question.png" alt="Der Präsentationsbildschirm mit einer Frage, ihrem Hintergrundbild, dem Countdown und den Antwortmöglichkeiten" width="1280">
+  <img src="/help/img/de/player-answer.png" alt="Die Spieleransicht bei offener Frage, mit einer Schaltfläche je Antwortmöglichkeit" width="412">
+
+  <h2 id="scoring">Punkte</h2>
+  <p>Eine falsche Antwort bringt 0 Punkte. Eine richtige bringt <strong>bis zu 1000 Punkte: Je schneller die Antwort, desto mehr Punkte</strong>. Eine sofortige Antwort ist 1000 wert, eine kurz vor Ablauf des Zeitlimits etwa 500. Wer zu spät antwortet, bekommt nichts. Die Handys zeigen nach jeder Frage die Punkte, den Punktestand und den Platz.</p>
+  <img src="/help/img/de/player-result.png" alt="Die Spieleransicht nach dem Aufdecken: Richtig, plus 1000 Punkte, Platz 1" width="412">
+
+  <h2 id="leaderboard">Rangliste</h2>
+  <p>Nach jeder Frage ordnet <em>Rangliste zeigen</em> die Spieler nach Punktestand. Teams sind markiert, und Spieler mit demselben Punktestand teilen sich einen Platz.</p>
+  <img src="/help/img/de/presenter-leaderboard.png" alt="Der Präsentationsbildschirm zeigt die Rangliste nach der ersten Frage" width="1280">
+
+  <h2 id="winner">Der Gewinner</h2>
+  <p>Wenn du das Spiel beendest, verkündet der Präsentationsbildschirm den Gewinner, und der Endstand bleibt stehen. Spieler mit demselben höchsten Punktestand gewinnen gemeinsam (<em>Gemeinsame Gewinner</em>); mit 0 Punkten gewinnt niemand. Die Handys zeigen jedem Spieler seinen Endplatz. Ein beendetes Spiel ist schreibgeschützt.</p>
+  <img src="/help/img/de/presenter-winner.png" alt="Der Präsentationsbildschirm verkündet den Gewinner über dem Endstand" width="1280">
+</main>
+</body>
+</html>
