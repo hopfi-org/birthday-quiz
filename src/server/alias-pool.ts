@@ -21,7 +21,7 @@ export interface Alias {
   icon: string;
 }
 
-const ENGLISH_POOL: Alias[] = ADJECTIVES.flatMap((adjective) =>
+export const ENGLISH_POOL: Alias[] = ADJECTIVES.flatMap((adjective) =>
   ANIMALS.map(([animal, icon]) => ({ name: `${adjective} ${animal}`, icon })),
 );
 
@@ -29,11 +29,11 @@ const ENGLISH_POOL: Alias[] = ADJECTIVES.flatMap((adjective) =>
 const GERMAN_ADJECTIVES = [
   "Frech", "Tanzend", "Mürrisch", "Schläfrig", "Flauschig", "Mächtig", "Wackelig", "Glitzernd", "Kichernd", "Vornehm",
   "Mutig", "Tollpatschig", "Fröhlich", "Geheimnisvoll", "Flink", "Kess", "Schwindelig", "Glücklich", "Laut", "Spritzig",
-  "Schräg", "Glänzend", "Beschwipst", "Wild", "Verrückt", "Hüpfend",
+  "Schräg", "Glänzend", "Beschwipst", "Wild", "Verrückt", "Hüpfend", "Neugierig", "Listig", "Munter", "Pfiffig",
 ];
 
 type Gender = "m" | "f" | "n";
-const GERMAN_ANIMALS: [name: string, icon: string, gender: Gender][] = [
+export const GERMAN_ANIMALS: [name: string, icon: string, gender: Gender][] = [
   ["Walross", "🦭", "n"], ["Lama", "🦙", "n"], ["Pinguin", "🐧", "m"], ["Igel", "🦔", "m"], ["Otter", "🦦", "m"],
   ["Flamingo", "🦩", "m"], ["Krake", "🐙", "m"], ["Faultier", "🦥", "n"], ["Koala", "🐨", "m"], ["Panda", "🐼", "m"],
   ["Waschbär", "🦝", "m"], ["Giraffe", "🦒", "f"], ["Pfau", "🦚", "m"], ["Delfin", "🐬", "m"], ["Eule", "🦉", "f"],
@@ -43,7 +43,7 @@ const GERMAN_ANIMALS: [name: string, icon: string, gender: Gender][] = [
 ];
 const ENDING: Record<Gender, string> = { m: "er", f: "e", n: "es" };
 
-const GERMAN_POOL: Alias[] = GERMAN_ADJECTIVES.flatMap((adjective) =>
+export const GERMAN_POOL: Alias[] = GERMAN_ADJECTIVES.flatMap((adjective) =>
   GERMAN_ANIMALS.map(([animal, icon, gender]) => ({ name: `${adjective}${ENDING[gender]} ${animal}`, icon })),
 );
 
