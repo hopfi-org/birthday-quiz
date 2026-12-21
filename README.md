@@ -16,6 +16,12 @@ All state lives in `data/` (a single SQLite file), mounted as a volume. Back it 
 
 Views: `/host` (Host editor), `/present` (Presenter Screen), `/play` (Player View). Health check: `/api/health`.
 
+### Preparing a Quiz
+
+Open `/host`, create a Quiz and choose its Host password (every Quiz has its own). In the Host editor you can add, edit, reorder and delete multiple-choice Questions (2 to 6 answer options, a time limit of 5 to 120 seconds, 20 by default) and upload a background image per Question. Images are resized to fit 1920×1080, stored as JPEG in the database and capped at 10 MB per upload. Editing needs the Host password; after a restart the browser asks for it again only if it has no stored token.
+
+Restart the app with `docker compose restart` only when `BASE_URL` is set in your shell (the compose file requires it); otherwise run `scripts/setup.sh` again, which keeps `data/`.
+
 ### Clean up
 
 ```sh

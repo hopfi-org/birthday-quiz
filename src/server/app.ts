@@ -5,6 +5,9 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { latestTick } from "./db.ts";
+import { quizRoutes } from "./quiz-routes.ts";
+import { Questions } from "./questions.ts";
+import { Quizzes } from "./quizzes.ts";
 import type { TickHub } from "./tick-hub.ts";
 
 export interface AppOptions {
@@ -24,6 +27,19 @@ export function createApp({ db, hub, baseUrl, clientDir }: AppOptions): Hono {
   app.get("/api/health", (c) => {
     db.prepare("SELECT 1").get();
     return c.json({ status: "ok" });
+  });
+
+  const questions = new Questions(db);
+  app.route("/api/quizzes", quizRoutes(new Quizzes(db), questions));
+
+  // Image ids are unguessable and change on every upload, so the URL can be public and cached forever.
+  app.get("/api/images/:imageId", (c) => {
+    const image = questions.image(c.req.param("imageId"));
+    if (!image) return c.json({ error: "Not found" }, 404);
+    return c.body(image.data as Uint8Array<ArrayBuffer>, 200, {
+      "content-type": image.type,
+      "cache-control": "public, max-age=31536000, immutable",
+    });
   });
 
   app.get("/api/config", (c) => c.json({ baseUrl }));
@@ -69,6 +85,7 @@ export function createApp({ db, hub, baseUrl, clientDir }: AppOptions): Hono {
     app.use("/assets/*", serveStatic({ root: clientDir }));
     app.get("/", (c) => c.html(indexHtml));
     for (const path of VIEW_PATHS) app.get(path, (c) => c.html(indexHtml));
+    app.get("/host/*", (c) => c.html(indexHtml)); // /host/:quizId
   }
 
   return app;
