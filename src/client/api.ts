@@ -1,3 +1,5 @@
+import { activeLanguage, messagesFor, type Language } from "./i18n.tsx";
+
 export interface QuestionData {
   id: number;
   kind: "multiple_choice" | "true_false";
@@ -16,6 +18,7 @@ export interface AliasData {
 export interface QuizData {
   id: string;
   title: string;
+  language: Language;
   adHocCount: number;
   expectedPlayers: number;
   aliases: AliasData[];
@@ -40,6 +43,7 @@ export interface GameData {
   title: string;
   status: "lobby" | "running" | "finished";
   quizId: string;
+  language: Language;
   joinUrl: string;
   questionCount: number;
 }
@@ -106,13 +110,14 @@ export const forgetPlayerToken = (gameId: string) => localStorage.removeItem(pla
 export const forgetToken = (quizId: string) => localStorage.removeItem(tokenKey(quizId));
 
 async function request<T>(method: string, path: string, init: { token?: string | null; body?: BodyInit; type?: string } = {}) {
-  const headers: Record<string, string> = {};
+  // Server messages come back in the language of the screen that asked.
+  const headers: Record<string, string> = { "x-language": activeLanguage() };
   if (init.token) headers.authorization = `Bearer ${init.token}`;
   if (init.body !== undefined) headers["content-type"] = init.type ?? "application/json";
   const res = await fetch(path, { method, headers, body: init.body });
   if (!res.ok) {
     const { error } = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new ApiError(res.status, error ?? `Request failed (${res.status})`);
+    throw new ApiError(res.status, error ?? messagesFor(activeLanguage()).requestFailed(res.status));
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
@@ -136,13 +141,15 @@ export const api = {
     request<{ token: string; player: PlayerData }>("POST", `/api/games/${gameId}/players`, { body: json({ isTeam }) }),
   me: (gameId: string, token: string) => request<PlayerData>("GET", `/api/games/${gameId}/players/me`, { token }),
   listQuizzes: () => request<QuizSummary[]>("GET", "/api/quizzes"),
-  createQuiz: (title: string, password: string) =>
-    request<{ id: string; token: string }>("POST", "/api/quizzes", { body: json({ title, password }) }),
+  createQuiz: (title: string, password: string, language: Language) =>
+    request<{ id: string; token: string }>("POST", "/api/quizzes", { body: json({ title, password, language }) }),
   login: (id: string, password: string) =>
     request<{ token: string }>("POST", `/api/quizzes/${id}/login`, { body: json({ password }) }),
   getQuiz: (id: string, token: string) => request<QuizData>("GET", `/api/quizzes/${id}`, { token }),
   renameQuiz: (id: string, token: string, title: string) =>
     request<QuizSummary>("PATCH", `/api/quizzes/${id}`, { token, body: json({ title }) }),
+  setLanguage: (id: string, token: string, language: Language) =>
+    request<QuizSummary & { language: Language }>("PATCH", `/api/quizzes/${id}`, { token, body: json({ language }) }),
   setAdHocCount: (id: string, token: string, adHocCount: number) =>
     request<QuizSummary & { adHocCount: number }>("PATCH", `/api/quizzes/${id}`, { token, body: json({ adHocCount }) }),
   setExpectedPlayers: (id: string, token: string, expectedPlayers: number) =>

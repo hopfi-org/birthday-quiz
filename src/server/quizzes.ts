@@ -3,6 +3,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 import type { Alias } from "./alias-pool.ts";
 import { inTransaction } from "./db.ts";
+import { DEFAULT_LANGUAGE, type Language } from "./language.ts";
 
 export interface QuizSummary {
   id: string;
@@ -10,6 +11,7 @@ export interface QuizSummary {
 }
 
 export interface QuizDetails extends QuizSummary {
+  language: Language;
   /** How many Ad Hoc Questions the Host may run in a Game of this Quiz. */
   adHocCount: number;
   /** How many Players the Host expects; the editor compares it with the number of authored Aliases. */
@@ -45,12 +47,12 @@ export class Quizzes {
     this.db.prepare("DELETE FROM host_sessions WHERE last_used_at < ?").run(this.now() - this.timeoutMs);
   }
 
-  async create(title: string, password: string): Promise<{ id: string; token: string }> {
+  async create(title: string, password: string, language: Language = DEFAULT_LANGUAGE): Promise<{ id: string; token: string }> {
     const id = randomBytes(8).toString("hex");
     const salt = randomBytes(16);
     this.db
-      .prepare("INSERT INTO quizzes (id, title, password_salt, password_hash, created_at) VALUES (?, ?, ?, ?, ?)")
-      .run(id, title, salt, await hashPassword(password, salt), new Date().toISOString());
+      .prepare("INSERT INTO quizzes (id, title, password_salt, password_hash, created_at, language) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(id, title, salt, await hashPassword(password, salt), new Date().toISOString(), language);
     return { id, token: this.issueToken(id) };
   }
 
@@ -59,13 +61,14 @@ export class Quizzes {
   }
 
   find(id: string): QuizDetails | undefined {
-    const row = this.db.prepare("SELECT id, title, adhoc_count, expected_players FROM quizzes WHERE id = ?").get(id) as
-      | { id: string; title: string; adhoc_count: number; expected_players: number }
+    const row = this.db.prepare("SELECT id, title, adhoc_count, expected_players, language FROM quizzes WHERE id = ?").get(id) as
+      | { id: string; title: string; adhoc_count: number; expected_players: number; language: Language }
       | undefined;
     return (
       row && {
         id: row.id,
         title: row.title,
+        language: row.language,
         adHocCount: row.adhoc_count,
         expectedPlayers: row.expected_players,
         aliases: this.aliases(id),
@@ -90,6 +93,16 @@ export class Quizzes {
 
   setExpectedPlayers(id: string, count: number): void {
     this.db.prepare("UPDATE quizzes SET expected_players = ? WHERE id = ?").run(count, id);
+  }
+
+  setLanguage(id: string, language: Language): void {
+    this.db.prepare("UPDATE quizzes SET language = ? WHERE id = ?").run(language, id);
+  }
+
+  /** The Quiz's Language; English for an unknown Quiz. */
+  languageOf(id: string): Language {
+    const row = this.db.prepare("SELECT language FROM quizzes WHERE id = ?").get(id) as { language: Language } | undefined;
+    return row?.language ?? DEFAULT_LANGUAGE;
   }
 
   rename(id: string, title: string): void {

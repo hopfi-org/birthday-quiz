@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { type Alias, pickAlias } from "./alias-pool.ts";
 import { inTransaction } from "./db.ts";
+import type { Language } from "./language.ts";
 
 export interface Player {
   alias: string;
@@ -40,7 +41,8 @@ export class Players {
       const authored = this.db
         .prepare("SELECT name, icon FROM game_aliases WHERE game_id = ? ORDER BY position, id")
         .all(gameId) as unknown as Alias[];
-      const alias = pickAlias(authored, taken);
+      const language = (this.db.prepare("SELECT language FROM games WHERE id = ?").get(gameId) as { language: Language } | undefined)?.language;
+      const alias = pickAlias(authored, taken, language);
       this.db
         .prepare(
           "INSERT INTO players (game_id, token_hash, alias_name, alias_icon, is_team, joined_at) VALUES (?, ?, ?, ?, ?, ?)",

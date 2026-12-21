@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, ApiError, forgetToken, getToken, type AdvanceOptions, type GameData, type PlayState } from "../api.ts";
+import { LanguageProvider, messagesFor, useT } from "../i18n.tsx";
 import { useLobby } from "../useLobby.ts";
 import { Countdown } from "./Countdown.tsx";
 import { HostLogin } from "./host/HostLogin.tsx";
@@ -8,14 +9,25 @@ export function PresenterScreen() {
   const gameId = location.pathname.split("/")[2];
   if (!gameId)
     return (
-      <main>
-        <h1>Presenter Screen</h1>
-        <p>
-          Start a Game from the <a href="/host">Host editor</a> to show it here.
-        </p>
-      </main>
+      <LanguageProvider>
+        <Start />
+      </LanguageProvider>
     );
   return <Game gameId={gameId} />;
+}
+
+function Start() {
+  const t = useT();
+  return (
+    <main>
+      <h1>{t.presenterScreen}</h1>
+      <p>
+        {t.startFromHostBefore}
+        <a href="/host">{t.hostEditor}</a>
+        {t.startFromHostAfter}
+      </p>
+    </main>
+  );
 }
 
 function Game({ gameId }: { gameId: string }) {
@@ -47,32 +59,28 @@ function Game({ gameId }: { gameId: string }) {
     })();
   }, [gameId]);
 
-  if (error) return <main><p role="alert" class="error">{error}</p></main>;
-  if (!game || !checked) return <main><p>Loading…</p></main>;
+  // Everyone looking at the Game sees its Language, not the browser's.
+  const t = messagesFor(game?.language);
+  let content;
+  if (error) content = <main><p role="alert" class="error">{error}</p></main>;
+  else if (!game || !checked) content = <main><p>{t.loading}</p></main>;
   // The Presenter Screen is opened with the Quiz's Host password.
-  if (!token)
-    return (
+  else if (!token)
+    content = (
       <main>
-        <h1>Presenter Screen</h1>
+        <h1>{t.presenterScreen}</h1>
         <HostLogin quizId={game.quizId} onLogin={setToken} />
       </main>
     );
-  return <Live game={game} token={token} />;
+  else content = <Live game={game} token={token} />;
+  return <LanguageProvider language={game?.language}>{content}</LanguageProvider>;
 }
 
-const NEXT_LABEL: Record<PlayState["phase"], string> = {
-  lobby: "Show first Question",
-  question: "Close answers",
-  closed: "Reveal answer",
-  revealed: "Show Leaderboard",
-  leaderboard: "Next Question",
-  finished: "",
-};
-
 function Live({ game, token }: { game: GameData; token: string }) {
+  const t = useT();
   const lobby = useLobby(game.id);
   const [error, setError] = useState("");
-  if (!lobby) return <main><p>Loading…</p></main>;
+  if (!lobby) return <main><p>{t.loading}</p></main>;
   const { play } = lobby;
   const lastQuestion = play.position >= play.questionCount;
   const send = (options: AdvanceOptions = {}) =>
@@ -83,18 +91,18 @@ function Live({ game, token }: { game: GameData; token: string }) {
   // What the Host can do next. In Ad Hoc mode the Host marks the correct answer instead of just revealing it.
   const controls: { label: string; options?: AdvanceOptions }[] = [];
   if (play.adHoc) {
-    if (play.phase === "question") controls.push({ label: "Close voting" });
+    if (play.phase === "question") controls.push({ label: t.closeVoting });
     else if (play.phase === "closed")
-      controls.push({ label: "True is correct", options: { correctIndex: 0 } }, { label: "False is correct", options: { correctIndex: 1 } });
-    else if (play.phase === "revealed") controls.push({ label: "Show Leaderboard" });
+      controls.push({ label: t.trueIsCorrect, options: { correctIndex: 0 } }, { label: t.falseIsCorrect, options: { correctIndex: 1 } });
+    else if (play.phase === "revealed") controls.push({ label: t.showLeaderboard });
     else if (play.phase === "leaderboard") {
-      if (play.adHocLeft > 0) controls.push({ label: "Next Ad Hoc Question" });
-      controls.push({ label: "Back to the Quiz", options: { to: "quiz" } });
+      if (play.adHocLeft > 0) controls.push({ label: t.nextAdHoc });
+      controls.push({ label: t.backToQuiz, options: { to: "quiz" } });
     }
   } else {
-    const label = play.phase === "leaderboard" && lastQuestion ? "Finish Game" : NEXT_LABEL[play.phase];
+    const label = play.phase === "leaderboard" && lastQuestion ? t.finishGame : t.nextLabel[play.phase];
     if (label) controls.push({ label });
-    if (play.phase === "leaderboard" && play.adHocLeft > 0) controls.push({ label: "Ad Hoc mode", options: { to: "adhoc" } });
+    if (play.phase === "leaderboard" && play.adHocLeft > 0) controls.push({ label: t.adHocMode, options: { to: "adhoc" } });
   }
   return (
     <>
@@ -112,6 +120,7 @@ function Live({ game, token }: { game: GameData; token: string }) {
 }
 
 function Stage({ game, play }: { game: GameData; play: PlayState }) {
+  const t = useT();
   const q = play.question;
   if (play.phase === "finished" || (play.phase === "leaderboard" && !q)) {
     const rows = play.leaderboard ?? [];
@@ -122,20 +131,20 @@ function Stage({ game, play }: { game: GameData; play: PlayState }) {
       <main class="presenter">
         <h1>{game.title}</h1>
         {winners.length > 0 && (
-          <section class="winners" aria-label={winners.length > 1 ? "Co-winners" : "Winner"}>
-            <h2>{winners.length > 1 ? "Co-winners" : "Winner"}</h2>
+          <section class="winners" aria-label={winners.length > 1 ? t.coWinners : t.winner}>
+            <h2>{winners.length > 1 ? t.coWinners : t.winner}</h2>
             <ul>
               {winners.map((w) => (
                 <li key={w.alias} data-testid="winner">
                   <span aria-hidden="true">🏆 {w.icon}</span> {w.alias}
-                  {w.isTeam && <span class="team"> · Team</span>}
+                  {w.isTeam && <span class="team">{t.team}</span>}
                   <span class="score">{w.score}</span>
                 </li>
               ))}
             </ul>
           </section>
         )}
-        <h2>{play.phase === "finished" ? "Final Leaderboard" : "Leaderboard"}</h2>
+        <h2>{play.phase === "finished" ? t.finalLeaderboard : t.leaderboard}</h2>
         <Leaderboard rows={rows} />
       </main>
     );
@@ -143,29 +152,29 @@ function Stage({ game, play }: { game: GameData; play: PlayState }) {
   return (
     <main class="presenter">
       <p class="hint">
-        {play.adHoc ? `Ad Hoc ${play.adHoc.slot} of ${play.adHoc.total}` : `Question ${play.position} of ${play.questionCount}`}
+        {play.adHoc ? t.adHocOf(play.adHoc.slot, play.adHoc.total) : t.questionOf(play.position, play.questionCount)}
       </p>
       {play.phase === "leaderboard" ? (
         <>
-          <h2>Leaderboard</h2>
+          <h2>{t.leaderboard}</h2>
           <Leaderboard rows={play.leaderboard ?? []} />
         </>
       ) : (
         q && (
           <>
-            <h1 data-testid="question-text">{play.adHoc ? `True/False ${play.adHoc.slot}` : q.text}</h1>
+            <h1 data-testid="question-text">{play.adHoc ? t.adHocTitle(play.adHoc.slot) : q.text}</h1>
             {q.imageUrl && <img class="question-image" src={q.imageUrl} alt="" />}
             {play.phase === "question" && <Countdown play={play} />}
-            <ol class="choices" aria-label="Answer options">
+            <ol class="choices" aria-label={t.answerOptionsAria}>
               {q.options.map((option, i) => (
                 <li key={i} class={q.correctIndex === i ? "correct" : q.correctIndex !== undefined ? "wrong" : ""}>
                   {option}
-                  {q.correctIndex === i && <strong> ✓ Correct</strong>}
+                  {q.correctIndex === i && <strong>{t.correctMark}</strong>}
                 </li>
               ))}
             </ol>
             <p data-testid="answered-count">
-              {play.answeredCount} answered{play.phase === "closed" ? " · answers closed" : ""}
+              {t.answeredCount(play.answeredCount)}{play.phase === "closed" ? t.answersClosedSuffix : ""}
             </p>
           </>
         )
@@ -175,12 +184,13 @@ function Stage({ game, play }: { game: GameData; play: PlayState }) {
 }
 
 function Leaderboard({ rows }: { rows: NonNullable<PlayState["leaderboard"]> }) {
+  const t = useT();
   return (
-    <ol class="leaderboard" aria-label="Leaderboard">
+    <ol class="leaderboard" aria-label={t.leaderboard}>
       {rows.map((r) => (
         <li key={r.alias} data-rank={r.rank}>
           <span class="rank">{r.rank}</span> <span aria-hidden="true">{r.icon}</span> {r.alias}
-          {r.isTeam && <span class="team"> · Team</span>}
+          {r.isTeam && <span class="team">{t.team}</span>}
           <span class="score">{r.score}</span>
         </li>
       ))}
@@ -189,26 +199,27 @@ function Leaderboard({ rows }: { rows: NonNullable<PlayState["leaderboard"]> }) 
 }
 
 function Lobby({ game, players }: { game: GameData; players: { alias: string; icon: string; isTeam: boolean }[] }) {
+  const t = useT();
   return (
     <main class="presenter">
       <h1>{game.title}</h1>
       <section class="join">
-        <img src={`/api/games/${game.id}/qr.svg`} alt="QR code to join the Game" width={280} height={280} />
-        <p>Scan to join, or open</p>
+        <img src={`/api/games/${game.id}/qr.svg`} alt={t.qrAlt} width={280} height={280} />
+        <p>{t.scanToJoin}</p>
         <p class="join-url">{game.joinUrl}</p>
       </section>
       <section>
         <h2>
-          Players (<span data-testid="player-count">{players.length}</span>)
+          {t.players} (<span data-testid="player-count">{players.length}</span>)
         </h2>
         {players.length === 0 ? (
-          <p>Waiting for the first Player…</p>
+          <p>{t.waitingFirstPlayer}</p>
         ) : (
-          <ul class="players" aria-label="Players">
+          <ul class="players" aria-label={t.players}>
             {players.map((p) => (
               <li key={p.alias}>
                 <span class="icon" aria-hidden="true">{p.icon}</span> {p.alias}
-                {p.isTeam && <span class="team"> · Team</span>}
+                {p.isTeam && <span class="team">{t.team}</span>}
               </li>
             ))}
           </ul>

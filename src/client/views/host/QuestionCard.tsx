@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import { api, type QuestionData } from "../../api.ts";
+import { useT } from "../../i18n.tsx";
 import { QuestionForm } from "./QuestionForm.tsx";
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export function QuestionCard({ question, quizId, run, canMoveUp, canMoveDown, onMove, onChange, onDelete }: Props) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
 
   async function upload(file: File) {
@@ -26,7 +28,7 @@ export function QuestionCard({ question, quizId, run, canMoveUp, canMoveDown, on
     return (
       <QuestionForm
         initial={question}
-        submitLabel="Save Question"
+        submitLabel={t.saveQuestion}
         onCancel={() => setEditing(false)}
         onSubmit={async (input) => {
           const updated = await run((t) => api.updateQuestion(quizId, t, question.id, input));
@@ -40,18 +42,19 @@ export function QuestionCard({ question, quizId, run, canMoveUp, canMoveDown, on
 
   return (
     <article class="question">
-      {question.imageUrl && <img src={question.imageUrl} alt="Background of this Question" class="thumb" />}
+      {question.imageUrl && <img src={question.imageUrl} alt={t.backgroundOfQuestion} class="thumb" />}
       <h3>{question.text}</h3>
       <ul>
         {question.options.map((o, i) => (
           <li key={i}>
-            {o} {i === question.correctIndex && <strong>(correct)</strong>}
+            {question.kind === "true_false" ? (i === 0 ? t.trueLabel : t.falseLabel) : o}{" "}
+            {i === question.correctIndex && <strong>{t.correctMarker}</strong>}
           </li>
         ))}
       </ul>
-      <p>Time limit: {question.timeLimitSeconds} s</p>
+      <p>{t.timeLimit(question.timeLimitSeconds)}</p>
       <label>
-        Background image
+        {t.backgroundImage}
         <input
           type="file"
           accept="image/*"
@@ -69,25 +72,25 @@ export function QuestionCard({ question, quizId, run, canMoveUp, canMoveDown, on
             if (ok) onChange({ ...question, imageUrl: null });
           }}
         >
-          Remove image
+          {t.removeImage}
         </button>
       )}
       <div class="actions">
-        <button onClick={() => setEditing(true)}>Edit</button>
-        <button disabled={!canMoveUp} onClick={() => onMove(-1)} aria-label="Move up">
+        <button onClick={() => setEditing(true)}>{t.edit}</button>
+        <button disabled={!canMoveUp} onClick={() => onMove(-1)} aria-label={t.moveUp}>
           ↑
         </button>
-        <button disabled={!canMoveDown} onClick={() => onMove(1)} aria-label="Move down">
+        <button disabled={!canMoveDown} onClick={() => onMove(1)} aria-label={t.moveDown}>
           ↓
         </button>
         <button
           onClick={async () => {
-            if (!confirm("Delete this Question?")) return;
+            if (!confirm(t.confirmDeleteQuestion)) return;
             const ok = await run((t) => api.deleteQuestion(quizId, t, question.id).then(() => true));
             if (ok) onDelete();
           }}
         >
-          Delete
+          {t.delete}
         </button>
       </div>
     </article>

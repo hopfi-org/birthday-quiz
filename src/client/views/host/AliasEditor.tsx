@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import type { AliasData } from "../../api.ts";
+import { useT } from "../../i18n.tsx";
 
 const ICON_CHOICES = ["🎂", "🍷", "🎈", "🎸", "🦄", "🚀", "👑", "🍕", "🐙", "🎩", "🕺", "🧙"];
 
@@ -13,6 +14,7 @@ interface Props {
 
 /** The Host's own funny names for the Players; Players get these before any built-in name. */
 export function AliasEditor({ aliases, expectedPlayers, onSaveAliases, onSaveExpected }: Props) {
+  const t = useT();
   const [name, setName] = useState("");
   const [icon, setIcon] = useState(ICON_CHOICES[0]);
   const [expected, setExpected] = useState(expectedPlayers);
@@ -33,13 +35,11 @@ export function AliasEditor({ aliases, expectedPlayers, onSaveAliases, onSaveExp
 
   return (
     <section>
-      <h2>Aliases</h2>
-      <p class="hint">
-        Funny names for your guests. Players get these first; when they run out, random built-in names are used.
-      </p>
+      <h2>{t.aliases}</h2>
+      <p class="hint">{t.aliasesHint}</p>
       <p data-testid="alias-count">
-        {aliases.length} of {expectedPlayers} Aliases authored
-        {expectedPlayers > 0 && (missing > 0 ? ` (${missing} more needed; the rest get built-in names)` : " (enough for everyone)")}
+        {t.aliasCount(aliases.length, expectedPlayers)}
+        {expectedPlayers > 0 && (missing > 0 ? t.aliasMissing(missing) : t.aliasEnough)}
       </p>
 
       <form
@@ -49,7 +49,7 @@ export function AliasEditor({ aliases, expectedPlayers, onSaveAliases, onSaveExp
         }}
       >
         <label>
-          Expected Players
+          {t.expectedPlayers}
           <input
             type="number"
             min={0}
@@ -59,20 +59,20 @@ export function AliasEditor({ aliases, expectedPlayers, onSaveAliases, onSaveExp
             required
           />
         </label>
-        <button type="submit">Save expected Players</button>
+        <button type="submit">{t.saveExpected}</button>
       </form>
 
-      <ul aria-label="Aliases" class="aliases">
+      <ul aria-label={t.aliases} class="aliases">
         {aliases.map((a, i) => (
           <li key={a.name}>
             <span aria-hidden="true">{a.icon}</span> {a.name}{" "}
             <button
               type="button"
-              aria-label={`Delete Alias ${a.name}`}
+              aria-label={t.deleteAlias(a.name)}
               disabled={saving}
               onClick={() => save(aliases.filter((_, j) => j !== i))}
             >
-              Delete
+              {t.delete}
             </button>
           </li>
         ))}
@@ -85,21 +85,21 @@ export function AliasEditor({ aliases, expectedPlayers, onSaveAliases, onSaveExp
         }}
       >
         <label>
-          Alias name
+          {t.aliasName}
           <input value={name} onInput={(e) => setName(e.currentTarget.value)} required maxLength={40} />
         </label>
         <label>
-          Alias icon
+          {t.aliasIcon}
           <input value={icon} onInput={(e) => setIcon(e.currentTarget.value)} required maxLength={16} />
         </label>
-        <span role="group" aria-label="Pick an icon">
+        <span role="group" aria-label={t.pickIcon}>
           {ICON_CHOICES.map((choice) => (
-            <button type="button" key={choice} aria-label={`Use icon ${choice}`} aria-pressed={icon === choice} onClick={() => setIcon(choice)}>
+            <button type="button" key={choice} aria-label={t.useIcon(choice)} aria-pressed={icon === choice} onClick={() => setIcon(choice)}>
               {choice}
             </button>
           ))}
         </span>
-        <button type="submit" disabled={saving}>Add Alias</button>
+        <button type="submit" disabled={saving}>{t.addAlias}</button>
       </form>
     </section>
   );

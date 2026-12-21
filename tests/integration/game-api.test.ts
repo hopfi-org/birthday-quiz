@@ -56,6 +56,7 @@ describe("starting a Game", () => {
       title: "Anna's 40th",
       status: "lobby",
       quizId: quiz.id,
+      language: "en",
       joinUrl: game.joinUrl,
       questionCount: 2,
     });

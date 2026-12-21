@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, ApiError, forgetPlayerToken, getPlayerToken, savePlayerToken, type GameData, type PlayerData } from "../api.ts";
+import { LanguageProvider, messagesFor, useT } from "../i18n.tsx";
 import { useLobby } from "../useLobby.ts";
 import { Countdown } from "./Countdown.tsx";
 
@@ -7,12 +8,21 @@ export function PlayerView() {
   const gameId = location.pathname.split("/")[2];
   if (!gameId)
     return (
-      <main>
-        <h1>Player View</h1>
-        <p>Scan the QR code on the screen to join the Game.</p>
-      </main>
+      <LanguageProvider>
+        <NoGame />
+      </LanguageProvider>
     );
   return <Game gameId={gameId} />;
+}
+
+function NoGame() {
+  const t = useT();
+  return (
+    <main>
+      <h1>{t.playerView}</h1>
+      <p>{t.scanQr}</p>
+    </main>
+  );
 }
 
 function Game({ gameId }: { gameId: string }) {
@@ -42,28 +52,34 @@ function Game({ gameId }: { gameId: string }) {
     })();
   }, [gameId]);
 
-  if (error) return <main><p role="alert" class="error">{error}</p></main>;
-  if (!ready || !game) return <main><p>Loading…</p></main>;
-  if (player) return <Playing game={game} initial={player} token={getPlayerToken(gameId)!} />;
-  if (game.status === "finished")
-    return (
+  // The Game's Language decides, whatever the phone's browser language is.
+  const t = messagesFor(game?.language);
+  let content;
+  if (error) content = <main><p role="alert" class="error">{error}</p></main>;
+  else if (!ready || !game) content = <main><p>{t.loading}</p></main>;
+  else if (player) content = <Playing game={game} initial={player} token={getPlayerToken(gameId)!} />;
+  else if (game.status === "finished")
+    content = (
       <main>
         <h1>{game.title}</h1>
-        <p>This Game is already over.</p>
+        <p>{t.gameAlreadyOver}</p>
       </main>
     );
-  return (
-    <JoinForm
-      game={game}
-      onJoined={(token, joined) => {
-        savePlayerToken(gameId, token);
-        setPlayer(joined);
-      }}
-    />
-  );
+  else
+    content = (
+      <JoinForm
+        game={game}
+        onJoined={(token, joined) => {
+          savePlayerToken(gameId, token);
+          setPlayer(joined);
+        }}
+      />
+    );
+  return <LanguageProvider language={game?.language}>{content}</LanguageProvider>;
 }
 
 function JoinForm({ game, onJoined }: { game: GameData; onJoined: (token: string, player: PlayerData) => void }) {
+  const t = useT();
   const [isTeam, setIsTeam] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -83,13 +99,13 @@ function JoinForm({ game, onJoined }: { game: GameData; onJoined: (token: string
           }
         }}
       >
-        <p>You get a random funny name. No sign-up needed.</p>
+        <p>{t.randomNameInfo}</p>
         <label class="check">
           <input type="checkbox" checked={isTeam} onChange={(e) => setIsTeam(e.currentTarget.checked)} />
-          We're a couple or group on one phone
+          {t.teamCheckbox}
         </label>
         <button type="submit" disabled={busy}>
-          Join the Game
+          {t.joinGame}
         </button>
         {error && <p role="alert" class="error">{error}</p>}
       </form>
@@ -99,6 +115,7 @@ function JoinForm({ game, onJoined }: { game: GameData; onJoined: (token: string
 
 /** The joined Player's screen: follows the Game's phases and re-reads its own answer and result on every change. */
 function Playing({ game, initial, token }: { game: GameData; initial: PlayerData; token: string }) {
+  const t = useT();
   const lobby = useLobby(game.id);
   const [player, setPlayer] = useState(initial);
   const [error, setError] = useState("");
@@ -113,10 +130,10 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
   if (play.phase === "finished" || (play.phase === "leaderboard" && !q))
     return (
       <main class="welcome">
-        <h1>Game over</h1>
-        <p>Your Score: <strong data-testid="my-score">{player.score}</strong></p>
+        <h1>{t.gameOver}</h1>
+        <p>{t.yourScore} <strong data-testid="my-score">{player.score}</strong></p>
         {player.result && (
-          <p>{play.phase === "finished" && player.result.rank === 1 && player.score > 0 ? "You won! 🏆" : `You finished at rank ${player.result.rank}`}</p>
+          <p>{play.phase === "finished" && player.result.rank === 1 && player.score > 0 ? t.youWon : t.finishedAtRank(player.result.rank)}</p>
         )}
       </main>
     );
@@ -127,14 +144,14 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
     const result = player.result;
     return (
       <main class="welcome">
-        <h1 data-testid="result">{result?.correct ? "Correct!" : mine === undefined ? "Too late" : "Wrong"}</h1>
+        <h1 data-testid="result">{result?.correct ? t.correct : mine === undefined ? t.tooLate : t.wrong}</h1>
         <p>
-          <strong data-testid="points">+{result?.points ?? 0}</strong> points · Score {player.score}
+          <strong data-testid="points">+{result?.points ?? 0}</strong> {t.pointsWord} · {t.scoreWord} {player.score}
         </p>
         <p>
-          Rank <strong data-testid="rank">{result?.rank ?? "–"}</strong>
+          {t.rank} <strong data-testid="rank">{result?.rank ?? "–"}</strong>
         </p>
-        <p class="hint">Correct answer: {q.options[q.correctIndex!]}</p>
+        <p class="hint">{t.correctAnswerIs(q.options[q.correctIndex!])}</p>
       </main>
     );
   }
@@ -142,9 +159,9 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
   return (
     <main>
       <p class="hint">
-        {play.adHoc ? `Ad Hoc ${play.adHoc.slot} of ${play.adHoc.total}: listen to the Host` : `Question ${play.position} of ${play.questionCount}`}
+        {play.adHoc ? t.adHocListen(play.adHoc.slot, play.adHoc.total) : t.questionOf(play.position, play.questionCount)}
       </p>
-      <h1>{play.adHoc ? `True/False ${play.adHoc.slot}` : q.text}</h1>
+      <h1>{play.adHoc ? t.adHocTitle(play.adHoc.slot) : q.text}</h1>
       {play.phase === "question" && mine === undefined && <Countdown play={play} />}
       <div class="answer-buttons">
         {q.options.map((option, i) => (
@@ -168,23 +185,24 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
           </button>
         ))}
       </div>
-      {mine !== undefined && <p data-testid="locked">Answer locked in. Waiting for the others…</p>}
-      {mine === undefined && play.phase === "closed" && <p>Answers are closed.</p>}
+      {mine !== undefined && <p data-testid="locked">{t.answerLocked}</p>}
+      {mine === undefined && play.phase === "closed" && <p>{t.answersClosed}</p>}
       {error && <p role="alert" class="error">{error}</p>}
     </main>
   );
 }
 
 function Welcome({ game, player }: { game: GameData; player: PlayerData }) {
+  const t = useT();
   return (
     <main class="welcome">
       <h1>{game.title}</h1>
-      <p>You are</p>
+      <p>{t.youAre}</p>
       <p class="alias" data-testid="my-alias">
         <span aria-hidden="true">{player.icon}</span> {player.alias}
       </p>
-      {player.isTeam && <p>Playing as a Team</p>}
-      <p>Waiting for the Host to start…</p>
+      {player.isTeam && <p>{t.playingAsTeam}</p>}
+      <p>{t.waitingForHost}</p>
     </main>
   );
 }

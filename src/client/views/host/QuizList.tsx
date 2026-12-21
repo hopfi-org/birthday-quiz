@@ -1,10 +1,13 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, saveToken, type QuizSummary } from "../../api.ts";
+import { browserLanguage, LANGUAGES, LANGUAGE_NAMES, type Language, useT } from "../../i18n.tsx";
 
 export function QuizList() {
+  const t = useT();
   const [quizzes, setQuizzes] = useState<QuizSummary[] | null>(null);
   const [title, setTitle] = useState("");
   const [password, setPassword] = useState("");
+  const [language, setLanguage] = useState<Language>(browserLanguage());
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -15,7 +18,7 @@ export function QuizList() {
     e.preventDefault();
     setError("");
     try {
-      const { id, token } = await api.createQuiz(title, password);
+      const { id, token } = await api.createQuiz(title, password, language);
       saveToken(id, token);
       location.assign(`/host/${id}`);
     } catch (err) {
@@ -26,11 +29,11 @@ export function QuizList() {
   return (
     <>
       <section>
-        <h2>Your Quizzes</h2>
+        <h2>{t.yourQuizzes}</h2>
         {quizzes === null ? (
-          <p>Loading…</p>
+          <p>{t.loading}</p>
         ) : quizzes.length === 0 ? (
-          <p>No Quiz yet. Create your first one below.</p>
+          <p>{t.noQuizYet}</p>
         ) : (
           <ul>
             {quizzes.map((q) => (
@@ -42,18 +45,28 @@ export function QuizList() {
         )}
       </section>
       <section>
-        <h2>Create a Quiz</h2>
+        <h2>{t.createQuizHeading}</h2>
         <form onSubmit={create}>
           <label>
-            Quiz title
+            {t.quizTitle}
             <input value={title} onInput={(e) => setTitle(e.currentTarget.value)} required maxLength={100} />
           </label>
           <label>
-            Host password
+            {t.hostPassword}
             <input type="password" value={password} onInput={(e) => setPassword(e.currentTarget.value)} required minLength={4} />
           </label>
-          <p class="hint">You need this password to edit the Quiz and to open the Presenter Screen.</p>
-          <button type="submit">Create Quiz</button>
+          <label>
+            {t.language}
+            <select value={language} onChange={(e) => setLanguage(e.currentTarget.value as Language)}>
+              {LANGUAGES.map((l) => (
+                <option key={l} value={l}>
+                  {LANGUAGE_NAMES[l]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p class="hint">{t.passwordHint}</p>
+          <button type="submit">{t.createQuiz}</button>
         </form>
       </section>
       {error && <p role="alert" class="error">{error}</p>}

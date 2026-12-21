@@ -1,15 +1,18 @@
 import { useEffect, useState } from "preact/hooks";
 import { ApiError, api, forgetToken, getToken, type QuizData } from "../../api.ts";
+import { LANGUAGES, LANGUAGE_NAMES, type Language, useT } from "../../i18n.tsx";
 import { HostLogin } from "./HostLogin.tsx";
 import { AliasEditor } from "./AliasEditor.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
 import { QuestionForm } from "./QuestionForm.tsx";
 
-export function QuizEditor({ quizId }: { quizId: string }) {
+export function QuizEditor({ quizId, onLanguage }: { quizId: string; onLanguage: (language: Language) => void }) {
+  const t = useT();
   const [token, setToken] = useState(getToken(quizId));
   const [quiz, setQuiz] = useState<QuizData | null>(null);
   const [title, setTitle] = useState("");
   const [adHocCount, setAdHocCount] = useState(0);
+  const [language, setLanguage] = useState<Language>("en");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(false);
@@ -33,6 +36,8 @@ export function QuizEditor({ quizId }: { quizId: string }) {
       setQuiz(loaded);
       setTitle(loaded.title);
       setAdHocCount(loaded.adHocCount);
+      setLanguage(loaded.language);
+      onLanguage(loaded.language);
     }
   }
 
@@ -41,7 +46,7 @@ export function QuizEditor({ quizId }: { quizId: string }) {
   }, [token]);
 
   if (!token) return <HostLogin quizId={quizId} onLogin={setToken} />;
-  if (!quiz) return <p>{error || "Loading…"}</p>;
+  if (!quiz) return <p>{error || t.loading}</p>;
 
   const replaceQuestions = (questions: QuizData["questions"]) => setQuiz({ ...quiz, questions });
   const move = async (index: number, by: -1 | 1) => {
@@ -54,7 +59,7 @@ export function QuizEditor({ quizId }: { quizId: string }) {
   return (
     <>
       <p>
-        <a href="/host">← All Quizzes</a>
+        <a href="/host">{t.allQuizzes}</a>
       </p>
       <form
         onSubmit={async (e) => {
@@ -63,10 +68,31 @@ export function QuizEditor({ quizId }: { quizId: string }) {
         }}
       >
         <label>
-          Quiz title
+          {t.quizTitle}
           <input value={title} onInput={(e) => setTitle(e.currentTarget.value)} required maxLength={100} />
         </label>
-        <button type="submit">Save title</button>
+        <button type="submit">{t.saveTitle}</button>
+      </form>
+
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const saved = await run((tok) => api.setLanguage(quizId, tok, language));
+          // The editor switches to the new Language at once; Games already started keep theirs.
+          if (saved) onLanguage(saved.language);
+        }}
+      >
+        <label>
+          {t.language}
+          <select value={language} onChange={(e) => setLanguage(e.currentTarget.value as Language)}>
+            {LANGUAGES.map((l) => (
+              <option key={l} value={l}>
+                {LANGUAGE_NAMES[l]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit">{t.saveLanguage}</button>
       </form>
 
       <form
@@ -76,7 +102,7 @@ export function QuizEditor({ quizId }: { quizId: string }) {
         }}
       >
         <label>
-          Ad Hoc Questions (true/false, read aloud by you during the Game)
+          {t.adHocLabel}
           <input
             type="number"
             min={0}
@@ -86,7 +112,7 @@ export function QuizEditor({ quizId }: { quizId: string }) {
             required
           />
         </label>
-        <button type="submit">Save Ad Hoc count</button>
+        <button type="submit">{t.saveAdHocCount}</button>
       </form>
 
       <AliasEditor
@@ -104,7 +130,7 @@ export function QuizEditor({ quizId }: { quizId: string }) {
       />
 
       <section>
-        <h2>Run it</h2>
+        <h2>{t.runIt}</h2>
         <button
           disabled={quiz.questions.length === 0 || starting}
           onClick={async () => {
@@ -114,13 +140,13 @@ export function QuizEditor({ quizId }: { quizId: string }) {
             else setStarting(false);
           }}
         >
-          Start Game
+          {t.startGame}
         </button>
-        {quiz.questions.length === 0 && <p class="hint">Add at least one Question first.</p>}
-        <p class="hint">Starting a Game copies the Quiz. Later edits do not change a running Game.</p>
+        {quiz.questions.length === 0 && <p class="hint">{t.addQuestionFirst}</p>}
+        <p class="hint">{t.startHint}</p>
       </section>
 
-      <h2>Questions ({quiz.questions.length})</h2>
+      <h2>{t.questionsHeading(quiz.questions.length)}</h2>
       <ol class="questions">
         {quiz.questions.map((q, i) => (
           <li key={q.id}>
@@ -141,9 +167,9 @@ export function QuizEditor({ quizId }: { quizId: string }) {
 
       {adding ? (
         <section>
-          <h3>New Question</h3>
+          <h3>{t.newQuestion}</h3>
           <QuestionForm
-            submitLabel="Add Question"
+            submitLabel={t.addQuestion}
             onCancel={() => setAdding(false)}
             onSubmit={async (input) => {
               const created = await run((t) => api.addQuestion(quizId, t, input));
@@ -155,7 +181,7 @@ export function QuizEditor({ quizId }: { quizId: string }) {
           />
         </section>
       ) : (
-        <button onClick={() => setAdding(true)}>Add Question</button>
+        <button onClick={() => setAdding(true)}>{t.addQuestion}</button>
       )}
       {error && <p role="alert" class="error">{error}</p>}
     </>
