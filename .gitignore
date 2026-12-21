@@ -123,3 +123,6 @@ Thumbs.db
 
 # ---- Git worktrees (live outside the repo, guard anyway) ----
 .worktrees/
+
+# ---- App data (SQLite volume) ----
+data/

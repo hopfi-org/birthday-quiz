@@ -1,0 +1,26 @@
+import { render } from "preact";
+import { HostEditor } from "./views/HostEditor.tsx";
+import { PlayerView } from "./views/PlayerView.tsx";
+import { PresenterScreen } from "./views/PresenterScreen.tsx";
+
+function App() {
+  switch (location.pathname) {
+    case "/host":
+      return <HostEditor />;
+    case "/present":
+      return <PresenterScreen />;
+    case "/play":
+      return <PlayerView />;
+    default:
+      return (
+        <main>
+          <h1>Birthday Quiz</h1>
+          <nav>
+            <a href="/host">Host editor</a> · <a href="/present">Presenter Screen</a> · <a href="/play">Player View</a>
+          </nav>
+        </main>
+      );
+  }
+}
+
+render(<App />, document.getElementById("app")!);
