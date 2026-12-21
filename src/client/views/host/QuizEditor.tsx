@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { ApiError, api, forgetToken, getToken, type QuizData } from "../../api.ts";
 import { HostLogin } from "./HostLogin.tsx";
+import { AliasEditor } from "./AliasEditor.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
 import { QuestionForm } from "./QuestionForm.tsx";
 
@@ -87,6 +88,20 @@ export function QuizEditor({ quizId }: { quizId: string }) {
         </label>
         <button type="submit">Save Ad Hoc count</button>
       </form>
+
+      <AliasEditor
+        aliases={quiz.aliases}
+        expectedPlayers={quiz.expectedPlayers}
+        onSaveAliases={async (aliases) => {
+          const saved = await run((t) => api.setAliases(quizId, t, aliases));
+          if (saved) setQuiz({ ...quiz, aliases: saved });
+          return !!saved;
+        }}
+        onSaveExpected={async (count) => {
+          const saved = await run((t) => api.setExpectedPlayers(quizId, t, count));
+          if (saved) setQuiz({ ...quiz, expectedPlayers: count });
+        }}
+      />
 
       <section>
         <h2>Run it</h2>

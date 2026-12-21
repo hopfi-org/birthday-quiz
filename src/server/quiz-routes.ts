@@ -1,5 +1,6 @@
 import { Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import type { Alias } from "./alias-pool.ts";
 import { MAX_UPLOAD_BYTES, processImage } from "./images.ts";
 import type { Games } from "./games.ts";
 import { Questions, type QuestionInput, TRUE_FALSE_OPTIONS } from "./questions.ts";
@@ -10,6 +11,10 @@ const MAX_TITLE_LENGTH = 100;
 
 const MAX_QUESTIONS_PER_QUIZ = 100;
 const MAX_AD_HOC_QUESTIONS = 20;
+const MAX_EXPECTED_PLAYERS = 200;
+const MAX_ALIASES = 200;
+const MAX_ALIAS_NAME_LENGTH = 40;
+const MAX_ALIAS_ICON_LENGTH = 16;
 /** Wrong passwords allowed per Quiz within the window; slows down guessing the Host password. */
 const MAX_FAILED_LOGINS = 10;
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
@@ -59,6 +64,23 @@ function parseTimeLimit(value: unknown): number | string {
   if (typeof seconds !== "number" || !Number.isInteger(seconds) || seconds < TIME_LIMIT_RANGE[0] || seconds > TIME_LIMIT_RANGE[1])
     return `The time limit must be ${TIME_LIMIT_RANGE[0]} to ${TIME_LIMIT_RANGE[1]} seconds`;
   return seconds;
+}
+
+/** Returns the validated Aliases, or an error message for the Host. */
+function parseAliases(raw: unknown): Alias[] | string {
+  if (!Array.isArray(raw) || raw.length > MAX_ALIASES) return `Give a list of up to ${MAX_ALIASES} Aliases`;
+  const aliases: Alias[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const name = text(item?.name, MAX_ALIAS_NAME_LENGTH);
+    const icon = text(item?.icon, MAX_ALIAS_ICON_LENGTH);
+    if (!name) return `Every Alias needs a name (up to ${MAX_ALIAS_NAME_LENGTH} characters)`;
+    if (!icon) return `Every Alias needs an icon`;
+    if (seen.has(name.toLowerCase())) return `Two Aliases are both called "${name}"`;
+    seen.add(name.toLowerCase());
+    aliases.push({ name, icon });
+  }
+  return aliases;
 }
 
 export function quizRoutes(quizzes: Quizzes, questions: Questions, games: Games): Hono {
@@ -117,10 +139,22 @@ export function quizRoutes(quizzes: Quizzes, questions: Questions, games: Games)
     const count = body.adHocCount;
     if (hasCount && (!Number.isInteger(count) || count < 0 || count > MAX_AD_HOC_QUESTIONS))
       return c.json({ error: `The number of Ad Hoc Questions must be 0 to ${MAX_AD_HOC_QUESTIONS}` }, 400);
-    if (!hasTitle && !hasCount) return c.json({ error: "Nothing to change" }, 400);
+    const hasExpected = body.expectedPlayers !== undefined;
+    const expected = body.expectedPlayers;
+    if (hasExpected && (!Number.isInteger(expected) || expected < 0 || expected > MAX_EXPECTED_PLAYERS))
+      return c.json({ error: `The number of expected Players must be 0 to ${MAX_EXPECTED_PLAYERS}` }, 400);
+    if (!hasTitle && !hasCount && !hasExpected) return c.json({ error: "Nothing to change" }, 400);
     if (title) quizzes.rename(id, title);
     if (hasCount) quizzes.setAdHocCount(id, count);
+    if (hasExpected) quizzes.setExpectedPlayers(id, expected);
     return c.json(quizzes.find(id));
+  });
+
+  routes.put("/:id/aliases", async (c) => {
+    const aliases = parseAliases((await bodyOf(c)).aliases);
+    if (typeof aliases === "string") return c.json({ error: aliases }, 400);
+    quizzes.setAliases(c.req.param("id"), aliases);
+    return c.json(aliases);
   });
 
   routes.post("/:id/games", (c) => {

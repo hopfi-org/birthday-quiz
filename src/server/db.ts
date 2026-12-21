@@ -34,7 +34,7 @@ export function openDatabase(path: string): DatabaseSync {
       image_id TEXT
     );
     CREATE INDEX IF NOT EXISTS questions_by_quiz ON questions (quiz_id, position);
-    -- Host-authored Aliases of a Quiz (authoring comes with its own editor); copied into each Game.
+    -- Host-authored Aliases of a Quiz (edited in the Quiz editor); copied into each Game.
     CREATE TABLE IF NOT EXISTS quiz_aliases (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       quiz_id TEXT NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
@@ -104,6 +104,7 @@ export function openDatabase(path: string): DatabaseSync {
   addColumn(db, "games", "question_opened_at", "INTEGER");
   // Ad Hoc mode: the Quiz's number of slots, copied into each Game with how many were used and which one is on screen.
   addColumn(db, "quizzes", "adhoc_count", "INTEGER NOT NULL DEFAULT 0");
+  addColumn(db, "quizzes", "expected_players", "INTEGER NOT NULL DEFAULT 0");
   addColumn(db, "games", "adhoc_total", "INTEGER NOT NULL DEFAULT 0");
   addColumn(db, "games", "adhoc_used", "INTEGER NOT NULL DEFAULT 0");
   addColumn(db, "games", "adhoc_slot", "INTEGER NOT NULL DEFAULT 0");
