@@ -6,3 +6,4 @@ The standard setup is one Docker container on the Host's laptop, with Players on
 
 - Access control is per Quiz: each Quiz has its own Host password, which protects editing the Quiz and opening the Presenter Screen. Players never log in and hold only a join token.
 - Live updates use Server-Sent Events plus plain HTTP POST for answers, which also work behind a typical reverse proxy.
+- Operations requirement: the local installation is defined and documented through a `docker-compose.yml` and a README section. A script automates setup (build, start, print the join address) and cleanup (stop and remove containers, with removal of the data volume as an explicit, separate choice, so Quiz data isn't lost by accident).
