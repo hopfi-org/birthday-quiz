@@ -8,6 +8,8 @@ services:
       # Public address used for the QR code. scripts/setup.sh fills in the detected LAN IP.
       PORT: "3000"
       BASE_URL: ${BASE_URL:?Set BASE_URL or start via scripts/setup.sh}
+      # Minutes a Host token may sit unused before the Host password is asked again.
+      HOST_TOKEN_TIMEOUT_MINUTES: "${HOST_TOKEN_TIMEOUT_MINUTES:-120}"
     volumes:
       - ./data:/app/data
     restart: unless-stopped
