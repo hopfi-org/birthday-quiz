@@ -1,0 +1,375 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import sharp from "sharp";
+import { beforeEach, describe, expect, it } from "vitest";
+import { createApp } from "../../src/server/app.ts";
+import { openDatabase } from "../../src/server/db.ts";
+import { TickHub } from "../../src/server/tick-hub.ts";
+
+let app: ReturnType<typeof createApp>;
+
+beforeEach(() => {
+  const db = openDatabase(":memory:");
+  app = createApp({ db, hub: new TickHub(db), baseUrl: "http://party.test" });
+});
+
+const json = (method: string, path: string, body?: unknown, token?: string) =>
+  app.request(path, {
+    method,
+    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+async function createQuiz(title = "Anna's 40th", password = "cake") {
+  const res = await json("POST", "/api/quizzes", { title, password });
+  expect(res.status).toBe(201);
+  return (await res.json()) as { id: string; token: string };
+}
+
+describe("Quiz and Host password", () => {
+  it("creating a Quiz returns an id and a Host token that opens it", async () => {
+    const { id, token } = await createQuiz();
+    const res = await json("GET", `/api/quizzes/${id}`, undefined, token);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ id, title: "Anna's 40th", questions: [] });
+  });
+
+  it("rejects editing endpoints without the Host password token", async () => {
+    const { id } = await createQuiz();
+    expect((await json("GET", `/api/quizzes/${id}`)).status).toBe(401);
+    expect((await json("PATCH", `/api/quizzes/${id}`, { title: "x" })).status).toBe(401);
+    expect((await json("PATCH", `/api/quizzes/${id}`, { title: "x" }, "wrong-token")).status).toBe(401);
+  });
+
+  it("a token for one Quiz does not open another Quiz", async () => {
+    const a = await createQuiz("A", "pw-a");
+    const b = await createQuiz("B", "pw-b");
+    expect((await json("GET", `/api/quizzes/${b.id}`, undefined, a.token)).status).toBe(401);
+  });
+
+  it("logging in needs the right password", async () => {
+    const { id } = await createQuiz("A", "secret");
+    expect((await json("POST", `/api/quizzes/${id}/login`, { password: "nope" })).status).toBe(401);
+    const ok = await json("POST", `/api/quizzes/${id}/login`, { password: "secret" });
+    expect(ok.status).toBe(200);
+    const { token } = (await ok.json()) as { token: string };
+    expect((await json("GET", `/api/quizzes/${id}`, undefined, token)).status).toBe(200);
+  });
+
+  it("refuses a Quiz without a title or with a too short password", async () => {
+    expect((await json("POST", "/api/quizzes", { title: "", password: "cake" })).status).toBe(400);
+    expect((await json("POST", "/api/quizzes", { title: "T", password: "ab" })).status).toBe(400);
+  });
+
+  it("lists Quizzes by id and title only, and the Host can rename one", async () => {
+    const { id, token } = await createQuiz("Old", "cake");
+    expect(await (await json("GET", "/api/quizzes")).json()).toEqual([{ id, title: "Old" }]);
+    expect((await json("PATCH", `/api/quizzes/${id}`, { title: "New" }, token)).status).toBe(200);
+    expect(await (await json("GET", "/api/quizzes")).json()).toEqual([{ id, title: "New" }]);
+  });
+});
+
+const validQuestion = {
+  text: "Where did Anna go on her first holiday?",
+  options: ["Italy", "Spain", "Greece"],
+  correctIndex: 1,
+};
+
+async function addQuestion(id: string, token: string, body: object = validQuestion) {
+  const res = await json("POST", `/api/quizzes/${id}/questions`, body, token);
+  return { res, question: (await res.json()) as Record<string, any> };
+}
+
+const readQuiz = async (id: string, token: string) =>
+  (await (await json("GET", `/api/quizzes/${id}`, undefined, token)).json()) as { questions: Record<string, any>[] };
+
+describe("multiple-choice Questions", () => {
+  it("adds a Question with a default time limit of 20 s and shows it in the Quiz", async () => {
+    const { id, token } = await createQuiz();
+    const { res, question } = await addQuestion(id, token);
+    expect(res.status).toBe(201);
+    expect(question).toMatchObject({ ...validQuestion, timeLimitSeconds: 20, imageUrl: null });
+    expect((await readQuiz(id, token)).questions).toEqual([question]);
+  });
+
+  it("edits a Question including its time limit", async () => {
+    const { id, token } = await createQuiz();
+    const { question } = await addQuestion(id, token);
+    const res = await json(
+      "PUT",
+      `/api/quizzes/${id}/questions/${question.id}`,
+      { text: "New text?", options: ["a", "b"], correctIndex: 0, timeLimitSeconds: 45 },
+      token,
+    );
+    expect(res.status).toBe(200);
+    expect((await readQuiz(id, token)).questions[0]).toMatchObject({
+      text: "New text?",
+      options: ["a", "b"],
+      correctIndex: 0,
+      timeLimitSeconds: 45,
+    });
+  });
+
+  it("deletes a Question", async () => {
+    const { id, token } = await createQuiz();
+    const { question } = await addQuestion(id, token);
+    expect((await json("DELETE", `/api/quizzes/${id}/questions/${question.id}`, undefined, token)).status).toBe(204);
+    expect((await readQuiz(id, token)).questions).toEqual([]);
+  });
+
+  it("rejects invalid Questions", async () => {
+    const { id, token } = await createQuiz();
+    const bad = [
+      { ...validQuestion, text: " " },
+      { ...validQuestion, options: ["only one"] },
+      { ...validQuestion, options: ["a", ""] },
+      { ...validQuestion, options: ["a", "b", "c", "d", "e", "f", "g"] },
+      { ...validQuestion, correctIndex: 3 },
+      { ...validQuestion, correctIndex: -1 },
+      { ...validQuestion, timeLimitSeconds: 1 },
+      { ...validQuestion, timeLimitSeconds: 500 },
+    ];
+    for (const body of bad) expect((await addQuestion(id, token, body)).res.status, JSON.stringify(body)).toBe(400);
+    expect((await readQuiz(id, token)).questions).toEqual([]);
+  });
+
+  it("rejects every Question endpoint without the Host password token", async () => {
+    const { id, token } = await createQuiz();
+    const { question } = await addQuestion(id, token);
+    const base = `/api/quizzes/${id}/questions`;
+    const attempts = [
+      json("POST", base, validQuestion),
+      json("PUT", `${base}/${question.id}`, validQuestion),
+      json("DELETE", `${base}/${question.id}`),
+      json("PUT", `${base}/order`, { order: [question.id] }),
+      app.request(`${base}/${question.id}/image`, { method: "PUT", body: "x" }),
+      json("DELETE", `${base}/${question.id}/image`),
+    ];
+    for (const res of await Promise.all(attempts)) expect(res.status).toBe(401);
+    expect((await readQuiz(id, token)).questions).toEqual([question]);
+  });
+
+  it("does not let a token edit another Quiz's Question", async () => {
+    const a = await createQuiz("A", "pw-a");
+    const b = await createQuiz("B", "pw-b");
+    const { question } = await addQuestion(b.id, b.token);
+    const res = await json("DELETE", `/api/quizzes/${a.id}/questions/${question.id}`, undefined, a.token);
+    expect(res.status).toBe(404);
+    expect((await readQuiz(b.id, b.token)).questions).toHaveLength(1);
+  });
+});
+
+describe("reordering Questions", () => {
+  async function quizWithThree() {
+    const { id, token } = await createQuiz();
+    const ids: number[] = [];
+    for (const text of ["one?", "two?", "three?"])
+      ids.push((await addQuestion(id, token, { ...validQuestion, text })).question.id);
+    return { id, token, ids };
+  }
+  const order = async (id: string, token: string) => (await readQuiz(id, token)).questions.map((q) => q.text);
+
+  it("new Questions are appended in the order they were added", async () => {
+    const { id, token } = await quizWithThree();
+    expect(await order(id, token)).toEqual(["one?", "two?", "three?"]);
+  });
+
+  it("applies the new order given as a list of Question ids", async () => {
+    const { id, token, ids } = await quizWithThree();
+    const res = await json("PUT", `/api/quizzes/${id}/questions/order`, { order: [ids[2], ids[0], ids[1]] }, token);
+    expect(res.status).toBe(200);
+    expect(await order(id, token)).toEqual(["three?", "one?", "two?"]);
+  });
+
+  it("keeps the order after deleting a Question and adding another", async () => {
+    const { id, token, ids } = await quizWithThree();
+    await json("PUT", `/api/quizzes/${id}/questions/order`, { order: [ids[2], ids[1], ids[0]] }, token);
+    await json("DELETE", `/api/quizzes/${id}/questions/${ids[1]}`, undefined, token);
+    await addQuestion(id, token, { ...validQuestion, text: "four?" });
+    expect(await order(id, token)).toEqual(["three?", "one?", "four?"]);
+  });
+
+  it("rejects an order that is not exactly this Quiz's Questions", async () => {
+    const { id, token, ids } = await quizWithThree();
+    for (const bad of [[ids[0], ids[1]], [ids[0], ids[0], ids[1]], [...ids, 9999], "nope"]) {
+      const res = await json("PUT", `/api/quizzes/${id}/questions/order`, { order: bad }, token);
+      expect(res.status, JSON.stringify(bad)).toBe(400);
+    }
+    expect(await order(id, token)).toEqual(["one?", "two?", "three?"]);
+  });
+});
+
+describe("background images", () => {
+  const upload = (id: string, questionId: number, token: string, body: BodyInit, type = "image/png") =>
+    app.request(`/api/quizzes/${id}/questions/${questionId}/image`, {
+      method: "PUT",
+      headers: { "content-type": type, authorization: `Bearer ${token}` },
+      body,
+    });
+
+  const png = (width: number, height: number) =>
+    sharp({ create: { width, height, channels: 3, background: { r: 200, g: 40, b: 90 } } })
+      .png()
+      .toBuffer();
+
+  async function questionWithImage(width = 4000, height = 3000) {
+    const { id, token } = await createQuiz();
+    const { question } = await addQuestion(id, token);
+    const res = await upload(id, question.id, token, new Uint8Array(await png(width, height)));
+    return { id, token, question, res, updated: (await res.json()) as Record<string, any> };
+  }
+
+  it("stores a resized copy and serves it from the Question's imageUrl", async () => {
+    const { res, updated } = await questionWithImage();
+    expect(res.status).toBe(200);
+    expect(updated.imageUrl).toMatch(/^\/api\/images\/\w+$/);
+
+    const image = await app.request(updated.imageUrl);
+    expect(image.status).toBe(200);
+    expect(image.headers.get("content-type")).toBe("image/jpeg");
+    const meta = await sharp(Buffer.from(await image.arrayBuffer())).metadata();
+    expect(meta.format).toBe("jpeg");
+    expect(meta.width).toBe(1440);
+    expect(meta.height).toBe(1080);
+  });
+
+  it("does not enlarge small images", async () => {
+    const { updated } = await questionWithImage(400, 300);
+    const meta = await sharp(Buffer.from(await (await app.request(updated.imageUrl)).arrayBuffer())).metadata();
+    expect([meta.width, meta.height]).toEqual([400, 300]);
+  });
+
+  it("shows the image on the Question in the Quiz", async () => {
+    const { id, token, updated } = await questionWithImage();
+    expect((await readQuiz(id, token)).questions[0].imageUrl).toBe(updated.imageUrl);
+  });
+
+  it("replacing the image gives a new imageUrl and the old one stops working", async () => {
+    const { id, token, question, updated } = await questionWithImage(800, 600);
+    const second = await upload(id, question.id, token, new Uint8Array(await png(300, 300)));
+    const { imageUrl } = (await second.json()) as { imageUrl: string };
+    expect(imageUrl).not.toBe(updated.imageUrl);
+    expect((await app.request(updated.imageUrl)).status).toBe(404);
+    expect((await app.request(imageUrl)).status).toBe(200);
+  });
+
+  it("removes the image", async () => {
+    const { id, token, question, updated } = await questionWithImage(800, 600);
+    expect((await json("DELETE", `/api/quizzes/${id}/questions/${question.id}/image`, undefined, token)).status).toBe(204);
+    expect((await readQuiz(id, token)).questions[0].imageUrl).toBeNull();
+    expect((await app.request(updated.imageUrl)).status).toBe(404);
+  });
+
+  it("rejects files that are not images", async () => {
+    const { id, token } = await createQuiz();
+    const { question } = await addQuestion(id, token);
+    const res = await upload(id, question.id, token, "definitely not an image");
+    expect(res.status).toBe(400);
+    expect((await readQuiz(id, token)).questions[0].imageUrl).toBeNull();
+  });
+
+  it("caps the upload size", async () => {
+    const { id, token } = await createQuiz();
+    const { question } = await addQuestion(id, token);
+    const res = await upload(id, question.id, token, new Uint8Array(11 * 1024 * 1024));
+    expect(res.status).toBe(413);
+  });
+
+  it("deleting a Question removes its image", async () => {
+    const { id, token, question, updated } = await questionWithImage(800, 600);
+    await json("DELETE", `/api/quizzes/${id}/questions/${question.id}`, undefined, token);
+    expect((await app.request(updated.imageUrl)).status).toBe(404);
+  });
+});
+
+describe("persistence", () => {
+  it("keeps Quizzes, Questions, images and the Host password across a restart", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "quiz-"));
+    const start = () => {
+      const db = openDatabase(join(dir, "quiz.db"));
+      app = createApp({ db, hub: new TickHub(db), baseUrl: "http://party.test" });
+      return db;
+    };
+    try {
+      const first = start();
+      const { id, token } = await createQuiz("Persistent", "cake");
+      const { question } = await addQuestion(id, token);
+      const image = await sharp({ create: { width: 64, height: 64, channels: 3, background: "#369" } }).png().toBuffer();
+      const put = await app.request(`/api/quizzes/${id}/questions/${question.id}/image`, {
+        method: "PUT",
+        headers: { "content-type": "image/png", authorization: `Bearer ${token}` },
+        body: new Uint8Array(image),
+      });
+      const { imageUrl } = (await put.json()) as { imageUrl: string };
+      first.close();
+
+      start();
+      expect(await (await json("GET", "/api/quizzes")).json()).toEqual([{ id, title: "Persistent" }]);
+      const login = await json("POST", `/api/quizzes/${id}/login`, { password: "cake" });
+      const reopened = await readQuiz(id, ((await login.json()) as { token: string }).token);
+      expect(reopened.questions).toEqual([{ ...question, imageUrl }]);
+      expect((await app.request(imageUrl)).status).toBe(200);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("hardening", () => {
+  it("answers 400, not 500, to a JSON body of null", async () => {
+    const { id, token } = await createQuiz();
+    for (const [method, path] of [
+      ["POST", "/api/quizzes"],
+      ["POST", `/api/quizzes/${id}/login`],
+      ["PATCH", `/api/quizzes/${id}`],
+      ["POST", `/api/quizzes/${id}/questions`],
+      ["PUT", `/api/quizzes/${id}/questions/order`],
+    ] as const) {
+      const res = await app.request(path, {
+        method,
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: "null",
+      });
+      expect(res.status, `${method} ${path}`).toBe(path.endsWith("/login") ? 401 : 400);
+    }
+  });
+
+  it("accepts the Bearer scheme in any letter case", async () => {
+    const { id, token } = await createQuiz();
+    const res = await app.request(`/api/quizzes/${id}`, { headers: { authorization: `bearer ${token}` } });
+    expect(res.status).toBe(200);
+  });
+
+  it("locks login for a Quiz after too many wrong passwords, even for the right one", async () => {
+    const { id } = await createQuiz("A", "secret");
+    for (let i = 0; i < 10; i++)
+      expect((await json("POST", `/api/quizzes/${id}/login`, { password: `guess${i}` })).status).toBe(401);
+    expect((await json("POST", `/api/quizzes/${id}/login`, { password: "secret" })).status).toBe(429);
+  });
+
+  it("does not lock one Quiz because another was attacked", async () => {
+    const a = await createQuiz("A", "secret-a");
+    const b = await createQuiz("B", "secret-b");
+    for (let i = 0; i < 10; i++) await json("POST", `/api/quizzes/${a.id}/login`, { password: "x" + i });
+    expect((await json("POST", `/api/quizzes/${b.id}/login`, { password: "secret-b" })).status).toBe(200);
+  });
+
+  it("refuses image formats other than JPEG, PNG, WebP and GIF", async () => {
+    const { id, token } = await createQuiz();
+    const { question } = await addQuestion(id, token);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>';
+    const res = await app.request(`/api/quizzes/${id}/questions/${question.id}/image`, {
+      method: "PUT",
+      headers: { "content-type": "image/svg+xml", authorization: `Bearer ${token}` },
+      body: svg,
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("limits the number of Questions per Quiz", async () => {
+    const { id, token } = await createQuiz();
+    for (let i = 0; i < 100; i++) expect((await addQuestion(id, token)).res.status).toBe(201);
+    expect((await addQuestion(id, token)).res.status).toBe(400);
+  });
+});

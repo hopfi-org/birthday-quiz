@@ -1,0 +1,67 @@
+import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+import { promisify } from "node:util";
+
+export interface QuizSummary {
+  id: string;
+  title: string;
+}
+
+const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+// Async, so hashing does not block the event loop (and with it the live SSE streams).
+const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>;
+const hashPassword = (password: string, salt: Buffer) => scryptAsync(password, salt, 32);
+
+/** Quizzes, their per-Quiz Host password, and the Host tokens that unlock editing (ADR-0002). */
+export class Quizzes {
+  private db: DatabaseSync;
+
+  constructor(db: DatabaseSync) {
+    this.db = db;
+  }
+
+  async create(title: string, password: string): Promise<{ id: string; token: string }> {
+    const id = randomBytes(8).toString("hex");
+    const salt = randomBytes(16);
+    this.db
+      .prepare("INSERT INTO quizzes (id, title, password_salt, password_hash, created_at) VALUES (?, ?, ?, ?, ?)")
+      .run(id, title, salt, await hashPassword(password, salt), new Date().toISOString());
+    return { id, token: this.issueToken(id) };
+  }
+
+  list(): QuizSummary[] {
+    return this.db.prepare("SELECT id, title FROM quizzes ORDER BY created_at, id").all() as unknown as QuizSummary[];
+  }
+
+  find(id: string): QuizSummary | undefined {
+    return this.db.prepare("SELECT id, title FROM quizzes WHERE id = ?").get(id) as QuizSummary | undefined;
+  }
+
+  rename(id: string, title: string): void {
+    this.db.prepare("UPDATE quizzes SET title = ? WHERE id = ?").run(title, id);
+  }
+
+  /** Returns a new Host token when the password matches, otherwise undefined. */
+  async login(id: string, password: string): Promise<string | undefined> {
+    const row = this.db.prepare("SELECT password_salt, password_hash FROM quizzes WHERE id = ?").get(id) as
+      | { password_salt: Uint8Array; password_hash: Uint8Array }
+      | undefined;
+    if (!row) return undefined;
+    const candidate = await hashPassword(password, Buffer.from(row.password_salt));
+    return timingSafeEqual(candidate, Buffer.from(row.password_hash)) ? this.issueToken(id) : undefined;
+  }
+
+  tokenOpens(id: string, token: string): boolean {
+    return !!this.db
+      .prepare("SELECT 1 FROM host_sessions WHERE token_hash = ? AND quiz_id = ?")
+      .get(sha256(token), id);
+  }
+
+  private issueToken(quizId: string): string {
+    const token = randomBytes(32).toString("hex");
+    this.db
+      .prepare("INSERT INTO host_sessions (token_hash, quiz_id, created_at) VALUES (?, ?, ?)")
+      .run(sha256(token), quizId, new Date().toISOString());
+    return token;
+  }
+}

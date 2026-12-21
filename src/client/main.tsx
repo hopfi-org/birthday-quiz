@@ -1,12 +1,12 @@
 import { render } from "preact";
+import "./styles.css";
 import { HostEditor } from "./views/HostEditor.tsx";
 import { PlayerView } from "./views/PlayerView.tsx";
 import { PresenterScreen } from "./views/PresenterScreen.tsx";
 
 function App() {
+  if (location.pathname === "/host" || location.pathname.startsWith("/host/")) return <HostEditor />;
   switch (location.pathname) {
-    case "/host":
-      return <HostEditor />;
     case "/present":
       return <PresenterScreen />;
     case "/play":

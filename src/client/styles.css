@@ -1,0 +1,14 @@
+body { font-family: system-ui, sans-serif; margin: 0; padding: 1rem; background: #fafafa; color: #222; }
+main { max-width: 42rem; margin: 0 auto; }
+label { display: block; margin: 0.75rem 0; font-weight: 600; }
+input:not([type="radio"]):not([type="file"]), textarea { display: block; width: 100%; box-sizing: border-box; padding: 0.5rem; font: inherit; font-weight: 400; }
+input[type="file"] { display: block; font-weight: 400; }
+fieldset { margin: 0.75rem 0; }
+.option { display: flex; gap: 0.5rem; align-items: center; margin: 0.4rem 0; }
+.option input:not([type="radio"]) { flex: 1; }
+button { padding: 0.5rem 0.9rem; font: inherit; cursor: pointer; margin-right: 0.4rem; }
+.questions { padding-left: 1.2rem; }
+.question { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 0.75rem 1rem; margin: 0.75rem 0; }
+.thumb { max-width: 100%; max-height: 10rem; border-radius: 4px; }
+.error { color: #b00020; }
+.hint { color: #666; font-size: 0.9rem; }
