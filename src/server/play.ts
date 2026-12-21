@@ -101,11 +101,15 @@ export class Play {
     return (this.db.prepare("SELECT COUNT(*) AS n FROM game_questions WHERE game_id = ?").get(gameId) as { n: number }).n;
   }
 
-  /** The next phase, or undefined once the Game is finished. Points are added to Scores at the reveal. */
-  advance(gameId: string): PlayState | undefined {
+  /**
+   * The next phase. Refused (`"over"`, or `"stale"` when the caller saw an older phase, such as a double-click)
+   * so that one Host action never moves the Game twice. Points are added to Scores at the reveal.
+   */
+  advance(gameId: string, seen?: { phase: Phase; position: number }): PlayState | "over" | "stale" {
     const game = this.game(gameId);
+    if (seen && (seen.phase !== game.phase || seen.position !== game.position)) return "stale";
     let next = NEXT[game.phase];
-    if (!next) return undefined;
+    if (!next) return "over";
     let position = game.position;
     if (next === "question") {
       position += 1;
@@ -205,7 +209,7 @@ export class Play {
         .prepare("SELECT choice_index, points FROM answers WHERE game_question_id = ? AND player_id = ?")
         .get(question.id, playerId) as { choice_index: number; points: number } | undefined);
     const play: PlayerPlay = { answer: row ? { choiceIndex: row.choice_index } : null };
-    if (question && (game.phase === "revealed" || game.phase === "leaderboard")) {
+    if (question && (game.phase === "revealed" || game.phase === "leaderboard" || game.phase === "finished")) {
       const score = (this.db.prepare("SELECT score FROM players WHERE id = ?").get(playerId) as { score: number }).score;
       const rank =
         1 + (this.db.prepare("SELECT COUNT(*) AS n FROM players WHERE game_id = ? AND score > ?").get(gameId, score) as { n: number }).n;

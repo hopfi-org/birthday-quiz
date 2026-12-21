@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import QRCode from "qrcode";
 import type { GameHub } from "./game-hub.ts";
 import type { Games } from "./games.ts";
-import type { Play } from "./play.ts";
+import type { Phase, Play } from "./play.ts";
 import type { Players } from "./players.ts";
 import type { Quizzes } from "./quizzes.ts";
 import { streamLatest } from "./sse.ts";
@@ -50,13 +50,17 @@ export function gameRoutes(games: Games, players: Players, hub: GameHub, quizzes
   });
 
   /** The Host steps the Game by hand: show Question, close answers, reveal, Leaderboard, next. */
-  routes.post("/:gameId/advance", (c) => {
+  routes.post("/:gameId/advance", async (c) => {
     const game = games.find(c.req.param("gameId"));
     if (!game) return c.json({ error: "Game not found" }, 404);
     const token = c.req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
     if (!token || !quizzes.tokenOpens(game.quizId, token)) return c.json({ error: "Host password required" }, 401);
-    const state = play.advance(game.id);
-    if (!state) return c.json({ error: "This Game is already over" }, 409);
+    // The phase the Host's screen showed: a repeated click or a second Presenter tab must not skip a phase.
+    const body = (await c.req.json().catch(() => null)) as { phase?: Phase; position?: number } | null;
+    const seen = body && typeof body.phase === "string" && typeof body.position === "number" ? { phase: body.phase, position: body.position } : undefined;
+    const state = play.advance(game.id, seen);
+    if (state === "over") return c.json({ error: "This Game is already over" }, 409);
+    if (state === "stale") return c.json({ error: "The Game has already moved on" }, 409);
     hub.publish(game.id);
     return c.json(state);
   });

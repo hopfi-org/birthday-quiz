@@ -73,6 +73,14 @@ describe("stepping through a Question", () => {
     expect(((await (await json("GET", `/api/games/${gameId}`)).json()) as { status: string }).status).toBe("finished");
   });
 
+  it("refuses a repeated click on a phase that is already over, so one action never moves the Game twice", async () => {
+    const { gameId, host } = await setup(1);
+    const seen = { phase: "lobby", position: 0 };
+    expect((await json("POST", `/api/games/${gameId}/advance`, seen, host)).status).toBe(200);
+    expect((await json("POST", `/api/games/${gameId}/advance`, seen, host)).status).toBe(409);
+    expect((await state(gameId)).phase).toBe("question");
+  });
+
   it("hides the correct answer until the reveal", async () => {
     const { gameId, host } = await setup(1);
     await toPhase(gameId, host, ["question"]);

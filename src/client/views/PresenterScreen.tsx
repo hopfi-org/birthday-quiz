@@ -84,7 +84,7 @@ function Live({ game, token }: { game: GameData; token: string }) {
           <button
             type="button"
             onClick={() =>
-              api.advance(game.id, token).then(
+              api.advance(game.id, token, { phase: play.phase, position: play.position }).then(
                 () => setError(""),
                 (err) => setError((err as Error).message),
               )

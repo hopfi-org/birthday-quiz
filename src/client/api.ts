@@ -106,7 +106,8 @@ export const api = {
   startGame: (quizId: string, token: string) =>
     request<{ id: string; joinUrl: string }>("POST", `/api/quizzes/${quizId}/games`, { token, body: json({}) }),
   presenterGame: (gameId: string, token: string) => request<GameData>("GET", `/api/games/${gameId}/presenter`, { token }),
-  advance: (gameId: string, token: string) => request<PlayState>("POST", `/api/games/${gameId}/advance`, { token, body: json({}) }),
+  advance: (gameId: string, token: string, seen: Pick<PlayState, "phase" | "position">) =>
+    request<PlayState>("POST", `/api/games/${gameId}/advance`, { token, body: json(seen) }),
   answer: (gameId: string, token: string, choiceIndex: number) =>
     request<{ accepted: true }>("POST", `/api/games/${gameId}/answers`, { token, body: json({ choiceIndex }) }),
   getGame: (gameId: string) => request<GameData>("GET", `/api/games/${gameId}`),
