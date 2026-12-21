@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { api, ApiError, forgetToken, getToken, type GameData, type PlayState } from "../api.ts";
+import { api, ApiError, forgetToken, getToken, type AdvanceOptions, type GameData, type PlayState } from "../api.ts";
 import { useLobby } from "../useLobby.ts";
 import { Countdown } from "./Countdown.tsx";
 import { HostLogin } from "./host/HostLogin.tsx";
@@ -75,13 +75,13 @@ function Live({ game, token }: { game: GameData; token: string }) {
   if (!lobby) return <main><p>Loading…</p></main>;
   const { play } = lobby;
   const lastQuestion = play.position >= play.questionCount;
-  const send = (options: { to?: "adhoc" | "quiz"; correctIndex?: number } = {}) =>
+  const send = (options: AdvanceOptions = {}) =>
     api.advance(game.id, token, { phase: play.phase, position: play.position }, options).then(
       () => setError(""),
       (err) => setError((err as Error).message),
     );
   // What the Host can do next. In Ad Hoc mode the Host marks the correct answer instead of just revealing it.
-  const controls: { label: string; options?: { to?: "adhoc" | "quiz"; correctIndex?: number } }[] = [];
+  const controls: { label: string; options?: AdvanceOptions }[] = [];
   if (play.adHoc) {
     if (play.phase === "question") controls.push({ label: "Close voting" });
     else if (play.phase === "closed")

@@ -66,6 +66,12 @@ export interface PlayState {
   leaderboard: LeaderboardRow[] | null;
 }
 
+/** What the Host can ask for besides "the next phase" (see the server's AdvanceOptions). */
+export interface AdvanceOptions {
+  to?: "adhoc" | "quiz";
+  correctIndex?: number;
+}
+
 export interface PlayerData {
   alias: string;
   icon: string;
@@ -114,7 +120,7 @@ export const api = {
     gameId: string,
     token: string,
     seen: Pick<PlayState, "phase" | "position">,
-    options: { to?: "adhoc" | "quiz"; correctIndex?: number } = {},
+    options: AdvanceOptions = {},
   ) => request<PlayState>("POST", `/api/games/${gameId}/advance`, { token, body: json({ ...seen, ...options }) }),
   answer: (gameId: string, token: string, choiceIndex: number) =>
     request<{ accepted: true }>("POST", `/api/games/${gameId}/answers`, { token, body: json({ choiceIndex }) }),
