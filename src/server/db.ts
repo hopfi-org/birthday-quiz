@@ -34,6 +34,54 @@ export function openDatabase(path: string): DatabaseSync {
       image_id TEXT
     );
     CREATE INDEX IF NOT EXISTS questions_by_quiz ON questions (quiz_id, position);
+    -- Host-authored Aliases of a Quiz (authoring comes with its own editor); copied into each Game.
+    CREATE TABLE IF NOT EXISTS quiz_aliases (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      quiz_id TEXT NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
+      position INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      icon TEXT NOT NULL
+    );
+    -- A Game is a copy of a Quiz made when the Host starts it; later Quiz edits never reach it.
+    CREATE TABLE IF NOT EXISTS games (
+      id TEXT PRIMARY KEY,
+      quiz_id TEXT NOT NULL REFERENCES quizzes(id),
+      title TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'lobby' CHECK (status IN ('lobby', 'running', 'finished')),
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS game_questions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+      position INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      text TEXT NOT NULL,
+      options TEXT NOT NULL,
+      correct_index INTEGER NOT NULL,
+      time_limit_seconds INTEGER NOT NULL,
+      image BLOB,
+      image_type TEXT,
+      image_id TEXT
+    );
+    CREATE INDEX IF NOT EXISTS game_questions_by_game ON game_questions (game_id, position);
+    CREATE TABLE IF NOT EXISTS game_aliases (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+      position INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      icon TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS players (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL UNIQUE,
+      alias_name TEXT NOT NULL,
+      alias_icon TEXT NOT NULL,
+      is_team INTEGER NOT NULL DEFAULT 0,
+      score INTEGER NOT NULL DEFAULT 0,
+      joined_at TEXT NOT NULL,
+      UNIQUE (game_id, alias_name)
+    );
     CREATE TABLE IF NOT EXISTS host_sessions (
       token_hash TEXT PRIMARY KEY,
       quiz_id TEXT NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
@@ -58,4 +106,17 @@ export function recordTick(db: DatabaseSync): number {
 export function latestTick(db: DatabaseSync): number {
   const row = db.prepare("SELECT COALESCE(MAX(value), 0) AS n FROM live_value").get() as { n: number };
   return row.n;
+}
+
+/** Runs `work` as one SQLite transaction: all of its writes happen, or none. */
+export function inTransaction<T>(db: DatabaseSync, work: () => T): T {
+  db.exec("BEGIN");
+  try {
+    const result = work();
+    db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }

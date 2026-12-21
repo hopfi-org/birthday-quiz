@@ -12,3 +12,15 @@ button { padding: 0.5rem 0.9rem; font: inherit; cursor: pointer; margin-right: 0
 .thumb { max-width: 100%; max-height: 10rem; border-radius: 4px; }
 .error { color: #b00020; }
 .hint { color: #666; font-size: 0.9rem; }
+.presenter { max-width: 60rem; text-align: center; }
+.presenter h1 { font-size: 3rem; }
+.join { margin: 1rem 0; }
+.join img { background: #fff; padding: 0.5rem; border-radius: 8px; }
+.join-url { font-size: 1.5rem; font-weight: 700; word-break: break-all; }
+.players { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; }
+.players li { background: #fff; border: 1px solid #ddd; border-radius: 999px; padding: 0.5rem 1.1rem; font-size: 1.5rem; }
+.team { color: #666; font-size: 1rem; }
+.welcome { text-align: center; }
+.alias { font-size: 2rem; font-weight: 700; }
+.check { display: flex; gap: 0.6rem; align-items: center; font-weight: 400; }
+.check input { width: 1.4rem; height: 1.4rem; }

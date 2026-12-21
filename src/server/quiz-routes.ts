@@ -1,6 +1,7 @@
 import { Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { MAX_UPLOAD_BYTES, processImage } from "./images.ts";
+import type { Games } from "./games.ts";
 import { Questions, type QuestionInput } from "./questions.ts";
 import type { Quizzes } from "./quizzes.ts";
 
@@ -46,7 +47,7 @@ function parseQuestion(body: any): QuestionInput | string {
   return { text: questionText, options: options as string[], correctIndex, timeLimitSeconds };
 }
 
-export function quizRoutes(quizzes: Quizzes, questions: Questions): Hono {
+export function quizRoutes(quizzes: Quizzes, questions: Questions, games: Games): Hono {
   const routes = new Hono();
   const failedLogins = new Map<string, { count: number; windowEnds: number }>();
 
@@ -98,6 +99,11 @@ export function quizRoutes(quizzes: Quizzes, questions: Questions): Hono {
     if (!title) return c.json({ error: "A title is required" }, 400);
     quizzes.rename(c.req.param("id"), title);
     return c.json({ id: c.req.param("id"), title });
+  });
+
+  routes.post("/:id/games", (c) => {
+    const game = games.start(c.req.param("id"));
+    return game ? c.json(game, 201) : c.json({ error: "Add at least one Question before starting a Game" }, 400);
   });
 
   routes.post("/:id/questions", async (c) => {

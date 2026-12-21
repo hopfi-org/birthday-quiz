@@ -26,9 +26,34 @@ export class ApiError extends Error {
   }
 }
 
+export interface GameData {
+  id: string;
+  title: string;
+  status: "lobby" | "running" | "finished";
+  quizId: string;
+  joinUrl: string;
+  questionCount: number;
+}
+
+export interface PlayerData {
+  alias: string;
+  icon: string;
+  isTeam: boolean;
+  score: number;
+}
+
+export interface LobbyData {
+  status: GameData["status"];
+  players: Pick<PlayerData, "alias" | "icon" | "isTeam">[];
+}
+
 const tokenKey = (quizId: string) => `host-token:${quizId}`;
 export const getToken = (quizId: string) => localStorage.getItem(tokenKey(quizId));
 export const saveToken = (quizId: string, token: string) => localStorage.setItem(tokenKey(quizId), token);
+const playerTokenKey = (gameId: string) => `player-token:${gameId}`;
+export const getPlayerToken = (gameId: string) => localStorage.getItem(playerTokenKey(gameId));
+export const savePlayerToken = (gameId: string, token: string) => localStorage.setItem(playerTokenKey(gameId), token);
+export const forgetPlayerToken = (gameId: string) => localStorage.removeItem(playerTokenKey(gameId));
 export const forgetToken = (quizId: string) => localStorage.removeItem(tokenKey(quizId));
 
 async function request<T>(method: string, path: string, init: { token?: string | null; body?: BodyInit; type?: string } = {}) {
@@ -46,6 +71,13 @@ async function request<T>(method: string, path: string, init: { token?: string |
 const json = (value: unknown) => JSON.stringify(value);
 
 export const api = {
+  startGame: (quizId: string, token: string) =>
+    request<{ id: string; joinUrl: string }>("POST", `/api/quizzes/${quizId}/games`, { token, body: json({}) }),
+  presenterGame: (gameId: string, token: string) => request<GameData>("GET", `/api/games/${gameId}/presenter`, { token }),
+  getGame: (gameId: string) => request<GameData>("GET", `/api/games/${gameId}`),
+  joinGame: (gameId: string, isTeam: boolean) =>
+    request<{ token: string; player: PlayerData }>("POST", `/api/games/${gameId}/players`, { body: json({ isTeam }) }),
+  me: (gameId: string, token: string) => request<PlayerData>("GET", `/api/games/${gameId}/players/me`, { token }),
   listQuizzes: () => request<QuizSummary[]>("GET", "/api/quizzes"),
   createQuiz: (title: string, password: string) =>
     request<{ id: string; token: string }>("POST", "/api/quizzes", { body: json({ title, password }) }),

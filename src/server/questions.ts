@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { inTransaction } from "./db.ts";
 import type { StoredImage } from "./images.ts";
 
 export interface QuestionInput {
@@ -113,14 +114,7 @@ export class Questions {
     if (order.length !== current.length || new Set(order).size !== order.length) return false;
     if (!order.every((id) => current.includes(id))) return false;
     const update = this.db.prepare("UPDATE questions SET position = ? WHERE quiz_id = ? AND id = ?");
-    this.db.exec("BEGIN");
-    try {
-      order.forEach((id, index) => update.run(index + 1, quizId, id));
-      this.db.exec("COMMIT");
-    } catch (error) {
-      this.db.exec("ROLLBACK");
-      throw error;
-    }
+    inTransaction(this.db, () => order.forEach((id, index) => update.run(index + 1, quizId, id)));
     return true;
   }
 }

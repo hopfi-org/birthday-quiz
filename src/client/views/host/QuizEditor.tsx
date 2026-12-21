@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
-import { ApiError, api, forgetToken, getToken, saveToken, type QuizData } from "../../api.ts";
+import { ApiError, api, forgetToken, getToken, type QuizData } from "../../api.ts";
+import { HostLogin } from "./HostLogin.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
 import { QuestionForm } from "./QuestionForm.tsx";
 
@@ -9,6 +10,7 @@ export function QuizEditor({ quizId }: { quizId: string }) {
   const [title, setTitle] = useState("");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
+  const [starting, setStarting] = useState(false);
 
   /** Runs an API call with the Host token; asks for the password again when it is no longer valid. */
   async function run<T>(call: (token: string) => Promise<T>): Promise<T | undefined> {
@@ -35,7 +37,7 @@ export function QuizEditor({ quizId }: { quizId: string }) {
     if (token) void load();
   }, [token]);
 
-  if (!token) return <Login quizId={quizId} onLogin={setToken} />;
+  if (!token) return <HostLogin quizId={quizId} onLogin={setToken} />;
   if (!quiz) return <p>{error || "Loading…"}</p>;
 
   const replaceQuestions = (questions: QuizData["questions"]) => setQuiz({ ...quiz, questions });
@@ -63,6 +65,23 @@ export function QuizEditor({ quizId }: { quizId: string }) {
         </label>
         <button type="submit">Save title</button>
       </form>
+
+      <section>
+        <h2>Run it</h2>
+        <button
+          disabled={quiz.questions.length === 0 || starting}
+          onClick={async () => {
+            setStarting(true);
+            const game = await run((t) => api.startGame(quizId, t));
+            if (game) location.assign(`/present/${game.id}`);
+            else setStarting(false);
+          }}
+        >
+          Start Game
+        </button>
+        {quiz.questions.length === 0 && <p class="hint">Add at least one Question first.</p>}
+        <p class="hint">Starting a Game copies the Quiz. Later edits do not change a running Game.</p>
+      </section>
 
       <h2>Questions ({quiz.questions.length})</h2>
       <ol class="questions">
@@ -103,32 +122,5 @@ export function QuizEditor({ quizId }: { quizId: string }) {
       )}
       {error && <p role="alert" class="error">{error}</p>}
     </>
-  );
-}
-
-function Login({ quizId, onLogin }: { quizId: string; onLogin: (token: string) => void }) {
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  return (
-    <form
-      onSubmit={async (e) => {
-        e.preventDefault();
-        try {
-          const { token } = await api.login(quizId, password);
-          saveToken(quizId, token);
-          onLogin(token);
-        } catch (err) {
-          setError((err as Error).message);
-        }
-      }}
-    >
-      <h2>Host password</h2>
-      <label>
-        Password
-        <input type="password" value={password} onInput={(e) => setPassword(e.currentTarget.value)} required />
-      </label>
-      <button type="submit">Open Quiz</button>
-      {error && <p role="alert" class="error">{error}</p>}
-    </form>
   );
 }
