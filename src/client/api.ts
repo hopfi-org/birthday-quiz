@@ -8,10 +8,17 @@ export interface QuestionData {
   imageUrl: string | null;
 }
 
+export interface AliasData {
+  name: string;
+  icon: string;
+}
+
 export interface QuizData {
   id: string;
   title: string;
   adHocCount: number;
+  expectedPlayers: number;
+  aliases: AliasData[];
   questions: QuestionData[];
 }
 
@@ -138,6 +145,10 @@ export const api = {
     request<QuizSummary>("PATCH", `/api/quizzes/${id}`, { token, body: json({ title }) }),
   setAdHocCount: (id: string, token: string, adHocCount: number) =>
     request<QuizSummary & { adHocCount: number }>("PATCH", `/api/quizzes/${id}`, { token, body: json({ adHocCount }) }),
+  setExpectedPlayers: (id: string, token: string, expectedPlayers: number) =>
+    request<QuizSummary>("PATCH", `/api/quizzes/${id}`, { token, body: json({ expectedPlayers }) }),
+  setAliases: (id: string, token: string, aliases: AliasData[]) =>
+    request<AliasData[]>("PUT", `/api/quizzes/${id}/aliases`, { token, body: json({ aliases }) }),
   addQuestion: (id: string, token: string, question: Omit<QuestionData, "id" | "imageUrl">) =>
     request<QuestionData>("POST", `/api/quizzes/${id}/questions`, { token, body: json(question) }),
   updateQuestion: (id: string, token: string, questionId: number, question: Omit<QuestionData, "id" | "imageUrl">) =>

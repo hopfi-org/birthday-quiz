@@ -1,6 +1,8 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
+import type { Alias } from "./alias-pool.ts";
+import { inTransaction } from "./db.ts";
 
 export interface QuizSummary {
   id: string;
@@ -10,6 +12,9 @@ export interface QuizSummary {
 export interface QuizDetails extends QuizSummary {
   /** How many Ad Hoc Questions the Host may run in a Game of this Quiz. */
   adHocCount: number;
+  /** How many Players the Host expects; the editor compares it with the number of authored Aliases. */
+  expectedPlayers: number;
+  aliases: Alias[];
 }
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -39,10 +44,37 @@ export class Quizzes {
   }
 
   find(id: string): QuizDetails | undefined {
-    const row = this.db.prepare("SELECT id, title, adhoc_count FROM quizzes WHERE id = ?").get(id) as
-      | { id: string; title: string; adhoc_count: number }
+    const row = this.db.prepare("SELECT id, title, adhoc_count, expected_players FROM quizzes WHERE id = ?").get(id) as
+      | { id: string; title: string; adhoc_count: number; expected_players: number }
       | undefined;
-    return row && { id: row.id, title: row.title, adHocCount: row.adhoc_count };
+    return (
+      row && {
+        id: row.id,
+        title: row.title,
+        adHocCount: row.adhoc_count,
+        expectedPlayers: row.expected_players,
+        aliases: this.aliases(id),
+      }
+    );
+  }
+
+  aliases(id: string): Alias[] {
+    return this.db
+      .prepare("SELECT name, icon FROM quiz_aliases WHERE quiz_id = ? ORDER BY position, id")
+      .all(id) as unknown as Alias[];
+  }
+
+  /** Replaces the Quiz's Host-authored Aliases with `aliases`, keeping their order. */
+  setAliases(id: string, aliases: Alias[]): void {
+    inTransaction(this.db, () => {
+      this.db.prepare("DELETE FROM quiz_aliases WHERE quiz_id = ?").run(id);
+      const insert = this.db.prepare("INSERT INTO quiz_aliases (quiz_id, position, name, icon) VALUES (?, ?, ?, ?)");
+      aliases.forEach((a, position) => insert.run(id, position, a.name, a.icon));
+    });
+  }
+
+  setExpectedPlayers(id: string, count: number): void {
+    this.db.prepare("UPDATE quizzes SET expected_players = ? WHERE id = ?").run(count, id);
   }
 
   rename(id: string, title: string): void {

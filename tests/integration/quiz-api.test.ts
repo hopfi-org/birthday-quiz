@@ -424,3 +424,65 @@ describe("hardening", () => {
     expect((await addQuestion(id, token)).res.status).toBe(400);
   });
 });
+
+describe("Host-authored Aliases", () => {
+  const aliasesOf = async (id: string, token: string) =>
+    ((await (await json("GET", `/api/quizzes/${id}`, undefined, token)).json()) as { aliases: unknown[] }).aliases;
+
+  it("a new Quiz has no Aliases and no expected Players", async () => {
+    const { id, token } = await createQuiz();
+    const quiz = (await (await json("GET", `/api/quizzes/${id}`, undefined, token)).json()) as any;
+    expect(quiz).toMatchObject({ aliases: [], expectedPlayers: 0 });
+  });
+
+  it("saves the list of Aliases in order and returns it with the Quiz", async () => {
+    const { id, token } = await createQuiz();
+    const list = [
+      { name: "Tipsy Aunt Berta", icon: "🍷" },
+      { name: "Captain Cake", icon: "🎂" },
+    ];
+    const res = await json("PUT", `/api/quizzes/${id}/aliases`, { aliases: list }, token);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(list);
+    expect(await aliasesOf(id, token)).toEqual(list);
+    await json("PUT", `/api/quizzes/${id}/aliases`, { aliases: [list[1]] }, token);
+    expect(await aliasesOf(id, token)).toEqual([list[1]]);
+  });
+
+  it("rejects Aliases without the Host token, with a missing name or icon, or with duplicate names", async () => {
+    const { id, token } = await createQuiz();
+    const put = (aliases: unknown, t?: string) => json("PUT", `/api/quizzes/${id}/aliases`, { aliases }, t);
+    expect((await put([{ name: "A", icon: "🎂" }])).status).toBe(401);
+    expect((await put([{ name: "", icon: "🎂" }], token)).status).toBe(400);
+    expect((await put([{ name: "A", icon: "" }], token)).status).toBe(400);
+    expect((await put([{ name: "A", icon: "🎂" }, { name: " a ", icon: "🎈" }], token)).status).toBe(400);
+    expect((await put("nope", token)).status).toBe(400);
+    expect(await aliasesOf(id, token)).toEqual([]);
+  });
+
+  it("stores the number of expected Players", async () => {
+    const { id, token } = await createQuiz();
+    const res = await json("PATCH", `/api/quizzes/${id}`, { expectedPlayers: 12 }, token);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ expectedPlayers: 12 });
+    expect((await json("PATCH", `/api/quizzes/${id}`, { expectedPlayers: -1 }, token)).status).toBe(400);
+  });
+
+  it("joining Players get the authored Aliases before any built-in name", async () => {
+    const { id, token } = await createQuiz();
+    await json("POST", `/api/quizzes/${id}/questions`, { text: "Q?", options: ["a", "b"], correctIndex: 0 }, token);
+    const list = [
+      { name: "Tipsy Aunt Berta", icon: "🍷" },
+      { name: "Captain Cake", icon: "🎂" },
+    ];
+    await json("PUT", `/api/quizzes/${id}/aliases`, { aliases: list }, token);
+    const game = (await (await json("POST", `/api/quizzes/${id}/games`, {}, token)).json()) as { id: string };
+    const names: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const join = (await (await json("POST", `/api/games/${game.id}/players`, { isTeam: false })).json()) as any;
+      names.push(join.player.alias);
+    }
+    expect(names.slice(0, 2).sort()).toEqual(["Captain Cake", "Tipsy Aunt Berta"]);
+    expect(list.map((a) => a.name)).not.toContain(names[2]);
+  });
+});
