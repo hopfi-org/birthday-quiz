@@ -1,0 +1,89 @@
+import { randomBytes } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+import { inTransaction } from "./db.ts";
+
+export type GameStatus = "lobby" | "running" | "finished";
+
+export interface GameInfo {
+  id: string;
+  title: string;
+  status: GameStatus;
+  quizId: string;
+  joinUrl: string;
+  questionCount: number;
+}
+
+/** Games: one live run of a Quiz, created as a copy of it. */
+export class Games {
+  private db: DatabaseSync;
+  private baseUrl: string;
+
+  constructor(db: DatabaseSync, baseUrl: string) {
+    this.db = db;
+    this.baseUrl = baseUrl.replace(/\/$/, "");
+  }
+
+  /** Copies the Quiz's Questions (with images) and Host-authored Aliases into a new Game. Undefined if the Quiz has no Questions. */
+  start(quizId: string): { id: string; joinUrl: string } | undefined {
+    const quiz = this.db.prepare("SELECT title FROM quizzes WHERE id = ?").get(quizId) as { title: string } | undefined;
+    if (!quiz) return undefined;
+    const questions = this.db
+      .prepare(
+        `SELECT kind, text, options, correct_index, time_limit_seconds, image, image_type, image_id
+         FROM questions WHERE quiz_id = ? ORDER BY position, id`,
+      )
+      .all(quizId) as Record<string, any>[];
+    if (questions.length === 0) return undefined;
+
+    const id = randomBytes(6).toString("hex");
+    inTransaction(this.db, () => {
+      this.db
+        .prepare("INSERT INTO games (id, quiz_id, title, created_at) VALUES (?, ?, ?, ?)")
+        .run(id, quizId, quiz.title, new Date().toISOString());
+      const insertQuestion = this.db.prepare(
+        `INSERT INTO game_questions
+           (game_id, position, kind, text, options, correct_index, time_limit_seconds, image, image_type, image_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      questions.forEach((q, i) =>
+        insertQuestion.run(
+          id, i + 1, q.kind, q.text, q.options, q.correct_index, q.time_limit_seconds,
+          q.image, q.image_type,
+          // The Quiz's image id stops working when the Host replaces the image, so the Game gets its own.
+          q.image_id ? randomBytes(12).toString("hex") : null,
+        ),
+      );
+      this.db
+        .prepare(
+          `INSERT INTO game_aliases (game_id, position, name, icon)
+           SELECT ?, position, name, icon FROM quiz_aliases WHERE quiz_id = ? ORDER BY position, id`,
+        )
+        .run(id, quizId);
+    });
+    return { id, joinUrl: this.joinUrl(id) };
+  }
+
+  find(id: string): GameInfo | undefined {
+    const row = this.db
+      .prepare(
+        `SELECT g.id, g.title, g.status, g.quiz_id,
+                (SELECT COUNT(*) FROM game_questions WHERE game_id = g.id) AS question_count
+         FROM games g WHERE g.id = ?`,
+      )
+      .get(id) as { id: string; title: string; status: GameStatus; quiz_id: string; question_count: number } | undefined;
+    return (
+      row && {
+        id: row.id,
+        title: row.title,
+        status: row.status,
+        quizId: row.quiz_id,
+        joinUrl: this.joinUrl(row.id),
+        questionCount: row.question_count,
+      }
+    );
+  }
+
+  joinUrl(id: string): string {
+    return `${this.baseUrl}/play/${id}`;
+  }
+}

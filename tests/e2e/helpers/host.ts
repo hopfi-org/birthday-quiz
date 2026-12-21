@@ -1,0 +1,25 @@
+import type { Page } from "@playwright/test";
+
+/** Adds a multiple-choice Question through the Host editor. */
+export async function addQuestion(page: Page, q: { text: string; options: string[]; correct: number; seconds?: number }) {
+  await page.getByRole("button", { name: "Add Question" }).click();
+  await page.getByLabel("Question text").fill(q.text);
+  for (const [i, option] of q.options.entries()) {
+    if (i >= 2) await page.getByRole("button", { name: "Add option" }).click();
+    await page.getByLabel(`Option ${i + 1}`, { exact: true }).fill(option);
+  }
+  await page.getByLabel(`Option ${q.correct + 1} is correct`).check();
+  if (q.seconds) await page.getByLabel("Time limit (seconds)").fill(String(q.seconds));
+  await page.getByRole("button", { name: "Add Question", exact: true }).last().click();
+}
+
+/** Creates a Quiz with one Question through the Host editor; leaves the page on the Quiz editor. */
+export async function createQuizWithQuestion(page: Page, title: string, password: string) {
+  await page.goto("/host");
+  await page.getByLabel("Quiz title").fill(title);
+  await page.getByLabel("Host password").fill(password);
+  await page.getByRole("button", { name: "Create Quiz" }).click();
+  await page.getByRole("heading", { name: /Questions \(0\)/ }).waitFor();
+  await addQuestion(page, { text: "Who baked the cake?", options: ["Anna", "Ben"], correct: 0 });
+  await page.getByRole("heading", { name: /Questions \(1\)/ }).waitFor();
+}

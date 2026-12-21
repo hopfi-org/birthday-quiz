@@ -1,24 +1,13 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 import { AppProcess } from "./helpers/app-process.ts";
+import { addQuestion } from "./helpers/host.ts";
 
 const image = (color: string) =>
   sharp({ create: { width: 2400, height: 1600, channels: 3, background: color } }).png().toBuffer();
-
-async function addQuestion(page: Page, q: { text: string; options: string[]; correct: number; seconds?: number }) {
-  await page.getByRole("button", { name: "Add Question" }).click();
-  await page.getByLabel("Question text").fill(q.text);
-  for (const [i, option] of q.options.entries()) {
-    if (i >= 2) await page.getByRole("button", { name: "Add option" }).click();
-    await page.getByLabel(`Option ${i + 1}`, { exact: true }).fill(option);
-  }
-  await page.getByLabel(`Option ${q.correct + 1} is correct`).check();
-  if (q.seconds) await page.getByLabel("Time limit (seconds)").fill(String(q.seconds));
-  await page.getByRole("button", { name: "Add Question", exact: true }).last().click();
-}
 
 test("a Quiz with two image Questions survives a restart of the app", async ({ page, browser }) => {
   const dataDir = mkdtempSync(join(tmpdir(), "birthday-quiz-e2e-"));
@@ -57,10 +46,10 @@ test("a Quiz with two image Questions survives a restart of the app", async ({ p
     await reopened.goto(`${app.url}/host`);
     await reopened.getByRole("link", { name: "Anna's 40th" }).click();
     await reopened.getByLabel("Password").fill("wrong");
-    await reopened.getByRole("button", { name: "Open Quiz" }).click();
+    await reopened.getByRole("button", { name: "Open" }).click();
     await expect(reopened.getByRole("alert")).toHaveText("Wrong password");
     await reopened.getByLabel("Password").fill("cake1234");
-    await reopened.getByRole("button", { name: "Open Quiz" }).click();
+    await reopened.getByRole("button", { name: "Open" }).click();
 
     const restored = reopened.locator("article.question");
     await expect(restored).toHaveCount(2);

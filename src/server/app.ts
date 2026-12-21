@@ -3,11 +3,15 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
-import { streamSSE } from "hono/streaming";
 import { latestTick } from "./db.ts";
+import { GameHub } from "./game-hub.ts";
+import { gameRoutes } from "./game-routes.ts";
+import { Games } from "./games.ts";
+import { Players } from "./players.ts";
 import { quizRoutes } from "./quiz-routes.ts";
 import { Questions } from "./questions.ts";
 import { Quizzes } from "./quizzes.ts";
+import { streamLatest } from "./sse.ts";
 import type { TickHub } from "./tick-hub.ts";
 
 export interface AppOptions {
@@ -18,7 +22,6 @@ export interface AppOptions {
   clientDir?: string;
 }
 
-const HEARTBEAT_MS = 15_000;
 const VIEW_PATHS = ["/host", "/present", "/play"];
 
 export function createApp({ db, hub, baseUrl, clientDir }: AppOptions): Hono {
@@ -30,7 +33,10 @@ export function createApp({ db, hub, baseUrl, clientDir }: AppOptions): Hono {
   });
 
   const questions = new Questions(db);
-  app.route("/api/quizzes", quizRoutes(new Quizzes(db), questions));
+  const games = new Games(db, baseUrl);
+  const quizzes = new Quizzes(db);
+  app.route("/api/quizzes", quizRoutes(quizzes, questions, games));
+  app.route("/api/games", gameRoutes(games, new Players(db), new GameHub(), quizzes));
 
   // Image ids are unguessable and change on every upload, so the URL can be public and cached forever.
   app.get("/api/images/:imageId", (c) => {
@@ -44,39 +50,12 @@ export function createApp({ db, hub, baseUrl, clientDir }: AppOptions): Hono {
 
   app.get("/api/config", (c) => c.json({ baseUrl }));
 
-  // The single SSE stream endpoint: sends the current value, then every new one.
+  // The skeleton's live value: sends the current value, then every new one.
   app.get("/api/stream", (c) =>
-    streamSSE(c, async (stream) => {
-      // Keep only the latest value per client: a slow client skips ticks instead of growing a backlog.
-      let pending: number | undefined = latestTick(db);
-      let wake: (() => void) | undefined;
-      const unsubscribe = hub.subscribe((n) => {
-        pending = n;
-        wake?.();
-      });
-      let open = true;
-      stream.onAbort(() => {
-        open = false;
-        wake?.();
-      });
-      try {
-        while (open) {
-          if (pending === undefined) {
-            // Wait for the next value, or send a heartbeat so idle proxies keep the stream open.
-            const timer = setTimeout(() => wake?.(), HEARTBEAT_MS);
-            await new Promise<void>((resolve) => (wake = resolve));
-            clearTimeout(timer);
-            wake = undefined;
-            if (open && pending === undefined) await stream.write(": ping\n\n");
-            continue;
-          }
-          const n = pending;
-          pending = undefined;
-          await stream.writeSSE({ event: "tick", data: JSON.stringify({ tick: n }) });
-        }
-      } finally {
-        unsubscribe();
-      }
+    streamLatest(c, {
+      event: "tick",
+      current: () => ({ tick: latestTick(db) }),
+      subscribe: (notify) => hub.subscribe(() => notify()),
     }),
   );
 
@@ -85,7 +64,7 @@ export function createApp({ db, hub, baseUrl, clientDir }: AppOptions): Hono {
     app.use("/assets/*", serveStatic({ root: clientDir }));
     app.get("/", (c) => c.html(indexHtml));
     for (const path of VIEW_PATHS) app.get(path, (c) => c.html(indexHtml));
-    app.get("/host/*", (c) => c.html(indexHtml)); // /host/:quizId
+    for (const prefix of ["/host", "/present", "/play"]) app.get(`${prefix}/*`, (c) => c.html(indexHtml)); // /host/:quizId, /present/:gameId, /play/:gameId
   }
 
   return app;
