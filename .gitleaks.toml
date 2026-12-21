@@ -1,0 +1,10 @@
+title = "birthday-quiz gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Non-secret paths"
+paths = [
+  '''(^|/)\.env\.(example|template|sample)$''',
+]

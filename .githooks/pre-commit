@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Blocks commits that contain credentials. Uses gitleaks when installed,
+# otherwise falls back to a built-in pattern scan of the staged changes.
+# Bypass only for false positives: git commit --no-verify
+set -euo pipefail
+
+fail() { echo "pre-commit: $*" >&2; exit 1; }
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --staged --redact --verbose --config "$(git rev-parse --show-toplevel)/.gitleaks.toml" || fail "gitleaks found potential secrets."
+  exit 0
+fi
+
+# --- Fallback scanner ---
+bad_files=$(git diff --cached --name-only --diff-filter=ACM | grep -E \
+  '(^|/)(\.env(\..*)?|\.npmrc|\.netrc|id_(rsa|ed25519|ecdsa)[^/]*|[^/]*\.(pem|key|p12|pfx|jks|keystore|tfstate)|credentials(\..*)?|service-account[^/]*\.json)$' \
+  | grep -Ev '\.env\.(example|template|sample)$' || true)
+if [ -n "$bad_files" ]; then
+  echo "pre-commit: refusing to commit secret-looking files:" >&2
+  echo "$bad_files" | sed 's/^/  /' >&2
+  exit 1
+fi
+
+patterns='AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,}|xox[baprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9_-]{32,}|sk-ant-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35}|sk_live_[0-9A-Za-z]{20,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|(api[_-]?key|secret|passw(or)?d|token|auth)[A-Za-z0-9_-]*["'"'"']?[[:space:]]*[:=][[:space:]]*["'"'"'][^"'"'"'[:space:]$<{]{12,}["'"'"']'
+
+hits=$(git diff --cached -U0 --no-color --diff-filter=ACM | grep -E '^\+[^+]' | grep -Eni "$patterns" || true)
+if [ -n "$hits" ]; then
+  echo "pre-commit: possible credentials in staged changes (truncated):" >&2
+  echo "$hits" | cut -c1-60 | sed 's/$/ .../' >&2
+  echo "Remove them, or use --no-verify if this is a false positive." >&2
+  exit 1
+fi
