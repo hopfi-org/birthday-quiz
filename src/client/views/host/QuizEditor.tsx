@@ -94,12 +94,12 @@ export function QuizEditor({ quizId }: { quizId: string }) {
         expectedPlayers={quiz.expectedPlayers}
         onSaveAliases={async (aliases) => {
           const saved = await run((t) => api.setAliases(quizId, t, aliases));
-          if (saved) setQuiz({ ...quiz, aliases: saved });
+          if (saved) setQuiz((q) => q && { ...q, aliases: saved });
           return !!saved;
         }}
         onSaveExpected={async (count) => {
           const saved = await run((t) => api.setExpectedPlayers(quizId, t, count));
-          if (saved) setQuiz({ ...quiz, expectedPlayers: count });
+          if (saved) setQuiz((q) => q && { ...q, expectedPlayers: count });
         }}
       />
 

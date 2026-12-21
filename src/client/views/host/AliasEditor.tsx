@@ -18,6 +18,17 @@ export function AliasEditor({ aliases, expectedPlayers, onSaveAliases, onSaveExp
   const [expected, setExpected] = useState(expectedPlayers);
   useEffect(() => setExpected(expectedPlayers), [expectedPlayers]);
 
+  const [saving, setSaving] = useState(false);
+  /** One save at a time: each save replaces the whole list, so overlapping ones would undo each other. */
+  const save = async (list: AliasData[]) => {
+    setSaving(true);
+    try {
+      return await onSaveAliases(list);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const missing = expectedPlayers - aliases.length;
 
   return (
@@ -34,7 +45,7 @@ export function AliasEditor({ aliases, expectedPlayers, onSaveAliases, onSaveExp
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          await onSaveExpected(expected);
+          if (Number.isInteger(expected)) await onSaveExpected(expected);
         }}
       >
         <label>
@@ -58,7 +69,8 @@ export function AliasEditor({ aliases, expectedPlayers, onSaveAliases, onSaveExp
             <button
               type="button"
               aria-label={`Delete Alias ${a.name}`}
-              onClick={() => onSaveAliases(aliases.filter((_, j) => j !== i))}
+              disabled={saving}
+              onClick={() => save(aliases.filter((_, j) => j !== i))}
             >
               Delete
             </button>
@@ -69,7 +81,7 @@ export function AliasEditor({ aliases, expectedPlayers, onSaveAliases, onSaveExp
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          if (await onSaveAliases([...aliases, { name: name.trim(), icon: icon.trim() }])) setName("");
+          if (await save([...aliases, { name: name.trim(), icon: icon.trim() }])) setName("");
         }}
       >
         <label>
@@ -87,7 +99,7 @@ export function AliasEditor({ aliases, expectedPlayers, onSaveAliases, onSaveExp
             </button>
           ))}
         </span>
-        <button type="submit">Add Alias</button>
+        <button type="submit" disabled={saving}>Add Alias</button>
       </form>
     </section>
   );
