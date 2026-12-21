@@ -8,9 +8,12 @@ PORT="${PORT:-3000}"
 detect_lan_ip() {
   local ip=""
   if [[ "$(uname)" == "Darwin" ]]; then
-    for i in en0 en1 en2; do ip="$(ipconfig getifaddr "$i" 2>/dev/null || true)"; [[ -n "$ip" ]] && break; done
+    local iface
+    iface="$(route -n get default 2>/dev/null | awk '/interface:/ {print $2}' || true)"
+    [[ -n "$iface" ]] && ip="$(ipconfig getifaddr "$iface" 2>/dev/null || true)"
   else
-    ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
+    # The source address of the default route is the LAN address, not a Docker bridge or VPN.
+    ip="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") {print $(i + 1); exit}}' || true)"
   fi
   echo "$ip"
 }
@@ -23,7 +26,9 @@ if [[ -z "${BASE_URL:-}" ]]; then
   fi
   BASE_URL="http://$ip:$PORT"
 fi
-export BASE_URL PORT
+HOST_UID="$(id -u)"
+HOST_GID="$(id -g)"
+export BASE_URL PORT HOST_UID HOST_GID
 
 command -v docker >/dev/null || { echo "Docker is required." >&2; exit 1; }
 mkdir -p data

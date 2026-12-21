@@ -26,7 +26,16 @@ export class TickHub {
   }
 
   start(intervalMs: number): void {
-    this.timer = setInterval(() => this.tick(), intervalMs);
+    this.timer = setInterval(() => {
+      // Only tick while someone is watching, so an idle server does not write to disk.
+      if (this.listeners.size === 0) return;
+      try {
+        this.tick();
+      } catch (error) {
+        // A failed write (disk full, database locked) must not take the server down.
+        console.error("Could not save the live value:", error);
+      }
+    }, intervalMs);
   }
 
   stop(): void {

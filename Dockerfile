@@ -13,6 +13,9 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY src/server ./src/server
 COPY --from=build /app/dist/client ./dist/client
+RUN mkdir -p /app/data && chown node:node /app/data
+# Run unprivileged. docker-compose.yml overrides the uid so files in data/ belong to the host user.
+USER node
 EXPOSE 3000
 HEALTHCHECK CMD node -e "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "--experimental-strip-types", "src/server/index.ts"]

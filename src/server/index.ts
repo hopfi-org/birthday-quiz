@@ -4,11 +4,12 @@ import type { Server } from "node:http";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { openDatabase } from "./db.ts";
+import { pickLanIp } from "./lan-ip.ts";
 import { TickHub } from "./tick-hub.ts";
 
 const port = Number(process.env.PORT ?? 3000);
 const dataDir = resolve(process.env.DATA_DIR ?? "data");
-const baseUrl = process.env.BASE_URL || `http://${detectLanIp()}:${port}`;
+const baseUrl = process.env.BASE_URL || `http://${pickLanIp(networkInterfaces())}:${port}`;
 
 const db = openDatabase(resolve(dataDir, "quiz.db"));
 const hub = new TickHub(db);
@@ -25,11 +26,4 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     server.close(() => process.exit(0));
     server.closeAllConnections();
   });
-}
-
-function detectLanIp(): string {
-  for (const addrs of Object.values(networkInterfaces())) {
-    for (const a of addrs ?? []) if (a.family === "IPv4" && !a.internal) return a.address;
-  }
-  return "localhost";
 }
