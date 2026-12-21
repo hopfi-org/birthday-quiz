@@ -20,11 +20,11 @@ Host editor:              http://192.168.1.20/host
 Presenter Screen:         http://192.168.1.20/present
 ```
 
-The app is published on **port 80**, so the addresses have no port number. Inside the container it listens on 3000; only the published port changes.
+The app is published on **port 80**, so the addresses have no port number. On **macOS** the setup script uses **port 8080** instead (see Troubleshooting), so the addresses end in `:8080`. Inside the container it listens on 3000; only the published port changes.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `PORT` | `80` | Port published on the host. `PORT=8080 scripts/setup.sh` prints addresses ending in `:8080`. |
+| `PORT` | `80` (`8080` on macOS) | Port published on the host. `PORT=8080 scripts/setup.sh` prints addresses ending in `:8080`. |
 | `BASE_URL` | `http://<detected LAN IP>` | Public address used for the QR code and printed addresses, e.g. `BASE_URL=http://192.168.1.20 scripts/setup.sh`. Set it when the detected address is wrong or when hosting online. |
 | `HOST_TOKEN_TIMEOUT_MINUTES` | `120` | Minutes a Host token may sit unused before the Host password is asked again (a positive whole number; the app refuses to start otherwise). |
 | `TRUST_PROXY` | off | Set to `1` behind a reverse proxy, so the Join Code rate limit (10 wrong codes per minute) tells guests apart by the proxy's `X-Forwarded-For` instead of treating them as one client. |
@@ -52,6 +52,7 @@ scripts/cleanup.sh --delete-data # additionally delete data/ (your Quizzes and G
 
 - **Port 80 is already in use** (another web server; the setup script says so when starting fails): pick another port, e.g. `PORT=8080 scripts/setup.sh`. Phones then use the address with `:8080`.
 - **Permission denied on port 80 with rootless Docker on Linux:** rootless Docker may refuse ports below 1024. Use `PORT=8080`, or allow it with `sudo sysctl net.ipv4.ip_unprivileged_port_start=80`. The container itself runs as an unprivileged user; that is not the cause.
+- **Phones cannot reach the address on macOS, but `localhost` works:** Docker Desktop on macOS publishes ports below 1024 (such as 80) only on loopback and refuses connections from the LAN (the Docker log says `rejected connection … on loopback-only listener`). The setup script therefore defaults to port 8080 on macOS. If you set `PORT=80` there, expect this problem.
 - **Phones cannot reach the address:** check that they are on the same Wi-Fi (not a guest network that isolates devices) and that the printed address is your laptop's, otherwise set `BASE_URL`.
 - **The app did not start:** `docker compose logs`.
 

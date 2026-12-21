@@ -4,7 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # The port published on the host. 80 is the default, so addresses read http://192.168.1.20/play without a port.
-PORT="${PORT:-80}"
+# Docker Desktop on macOS only publishes ports below 1024 on loopback, so phones on the LAN are refused: default to 8080 there.
+if [[ "$(uname)" == "Darwin" ]]; then DEFAULT_PORT=8080; else DEFAULT_PORT=80; fi
+PORT="${PORT:-$DEFAULT_PORT}"
 PORT_SUFFIX=""
 [[ "$PORT" == "80" ]] || PORT_SUFFIX=":$PORT"
 
