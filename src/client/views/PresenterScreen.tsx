@@ -113,14 +113,33 @@ function Live({ game, token }: { game: GameData; token: string }) {
 
 function Stage({ game, play }: { game: GameData; play: PlayState }) {
   const q = play.question;
-  if (play.phase === "finished" || (play.phase === "leaderboard" && !q))
+  if (play.phase === "finished" || (play.phase === "leaderboard" && !q)) {
+    const rows = play.leaderboard ?? [];
+    // Tied top Scores share rank 1: all of them win.
+    // Nobody wins before the Game is over, or without a point.
+    const winners = play.phase === "finished" ? rows.filter((r) => r.rank === 1 && r.score > 0) : [];
     return (
       <main class="presenter">
         <h1>{game.title}</h1>
-        <h2>Final Leaderboard</h2>
-        <Leaderboard rows={play.leaderboard ?? []} />
+        {winners.length > 0 && (
+          <section class="winners" aria-label={winners.length > 1 ? "Co-winners" : "Winner"}>
+            <h2>{winners.length > 1 ? "Co-winners" : "Winner"}</h2>
+            <ul>
+              {winners.map((w) => (
+                <li key={w.alias} data-testid="winner">
+                  <span aria-hidden="true">🏆 {w.icon}</span> {w.alias}
+                  {w.isTeam && <span class="team"> · Team</span>}
+                  <span class="score">{w.score}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <h2>{play.phase === "finished" ? "Final Leaderboard" : "Leaderboard"}</h2>
+        <Leaderboard rows={rows} />
       </main>
     );
+  }
   return (
     <main class="presenter">
       <p class="hint">

@@ -59,6 +59,9 @@ test("a full Question with two Players, from show to Leaderboard", async ({ brow
   await presenter.getByRole("button", { name: "Finish Game" }).click();
   await expect(presenter.getByRole("heading", { name: "Final Leaderboard" })).toBeVisible();
   await expect(right.getByRole("heading", { name: "Game over" })).toBeVisible();
+  await expect(presenter.getByTestId("winner")).toHaveCount(1);
+  await expect(right.getByText("You won!")).toBeVisible();
+  await expect(wrong.getByText("You finished at rank 2")).toBeVisible();
 
   for (const context of [presenterContext, ...phones.map((p) => p.context)]) await context.close();
 });
