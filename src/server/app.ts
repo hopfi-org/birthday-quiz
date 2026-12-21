@@ -25,13 +25,15 @@ export interface AppOptions {
   clientDir?: string;
   /** How long a Host token may sit idle before it stops working, in ms (default 2 hours). */
   hostTokenTimeoutMs?: number;
+  /** Believe X-Forwarded-For when telling clients apart (only behind a reverse proxy). */
+  trustProxy?: boolean;
 }
 
 const PURGE_INTERVAL_MS = 10 * 60_000;
 
 const VIEW_PATHS = ["/host", "/present", "/play"];
 
-export function createApp({ db, hub, baseUrl, clientDir, now, hostTokenTimeoutMs }: AppOptions): Hono {
+export function createApp({ db, hub, baseUrl, clientDir, now, hostTokenTimeoutMs, trustProxy }: AppOptions): Hono {
   const app = new Hono();
 
   app.get("/api/health", (c) => {
@@ -44,7 +46,7 @@ export function createApp({ db, hub, baseUrl, clientDir, now, hostTokenTimeoutMs
   const quizzes = new Quizzes(db, { now, timeoutMs: hostTokenTimeoutMs });
   setInterval(() => quizzes.purgeExpired(), PURGE_INTERVAL_MS).unref();
   app.route("/api/quizzes", quizRoutes(quizzes, questions, games));
-  app.route("/api/games", gameRoutes(games, new Players(db), new GameHub(), quizzes, new Play(db, now)));
+  app.route("/api/games", gameRoutes(games, new Players(db), new GameHub(), quizzes, new Play(db, now), { trustProxy }));
 
   // Image ids are unguessable and change on every upload, so the URL can be public and cached forever.
   app.get("/api/images/:imageId", (c) => {

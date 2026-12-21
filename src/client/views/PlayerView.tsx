@@ -15,12 +15,48 @@ export function PlayerView() {
   return <Game gameId={gameId} />;
 }
 
+/** `/play` without a Game id: the Game code is typed here. No Game is known yet, so the browser's language applies. */
 function NoGame() {
   const t = useT();
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   return (
     <main>
       <h1>{t.playerView}</h1>
       <p>{t.scanQr}</p>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          try {
+            const { gameId } = await api.gameByCode(code);
+            location.assign(`/play/${gameId}`);
+          } catch (err) {
+            setError((err as Error).message);
+            setBusy(false);
+          }
+        }}
+      >
+        <label>
+          {t.gameCodeLabel}
+          <input
+            class="code-input"
+            inputMode="numeric"
+            autocomplete="off"
+            maxLength={6}
+            value={code}
+            onInput={(e) => {
+              setCode(e.currentTarget.value.replace(/\D/g, ""));
+              setError("");
+            }}
+          />
+        </label>
+        <button type="submit" disabled={busy || code.length !== 6}>
+          {t.gameCodeSubmit}
+        </button>
+        {error && <p role="alert" class="error">{error}</p>}
+      </form>
     </main>
   );
 }

@@ -1,5 +1,5 @@
 import { devices, expect, test } from "@playwright/test";
-import { createQuizWithQuestion } from "./helpers/host.ts";
+import { createQuizWithQuestion, joinUrlOf } from "./helpers/host.ts";
 
 test("3 phones join a Game from the QR code and all appear on the Presenter Screen with distinct Aliases", async ({
   browser,
@@ -17,7 +17,7 @@ test("3 phones join a Game from the QR code and all appear on the Presenter Scre
   const qr = presenter.getByRole("img", { name: "QR code to join the Game" });
   await expect(qr).toBeVisible();
   await expect.poll(() => qr.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
-  const joinUrl = (await presenter.locator(".join-url").innerText()).trim();
+  const joinUrl = joinUrlOf(presenter);
   expect(joinUrl).toMatch(/\/play\/\w+$/);
 
   // Three mobile phones "scan" it by opening the address.

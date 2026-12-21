@@ -204,9 +204,22 @@ function Lobby({ game, players }: { game: GameData; players: { alias: string; ic
     <main class="presenter">
       <h1>{game.title}</h1>
       <section class="join">
-        <img src={`/api/games/${game.id}/qr.svg`} alt={t.qrAlt} width={280} height={280} />
-        <p>{t.scanToJoin}</p>
-        <p class="join-url">{game.joinUrl}</p>
+        <div class="join-qr">
+          <img src={`/api/games/${game.id}/qr.svg`} alt={t.qrAlt} width={240} height={240} />
+          <p>{t.scanToJoin}</p>
+        </div>
+        <div class="join-or">
+          <p>{t.orOpenAddress}</p>
+          <p class="join-url">{game.shortUrl}</p>
+          {game.joinCode && (
+            <>
+              <p>{t.orEnterCode}</p>
+              <p class="join-code" aria-label={t.joinCodeLabel}>
+                {game.joinCode}
+              </p>
+            </>
+          )}
+        </div>
       </section>
       <section>
         <h2>
