@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      # Public address used for the QR code. scripts/setup.sh fills in the detected LAN IP.
+      PORT: "3000"
+      BASE_URL: ${BASE_URL:?Set BASE_URL or start via scripts/setup.sh}
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
