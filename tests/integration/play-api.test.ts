@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join as pathJoin } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/server/app.ts";
@@ -227,5 +230,67 @@ describe("state stream", () => {
     await advance(gameId, host);
     await until('"phase":"question"');
     await reader.cancel();
+  });
+});
+
+describe("crash recovery", () => {
+  /** Runs `scenario` on a database file, replacing the app (a fresh process on the same file) when `restart` is called. */
+  async function withRestarts(scenario: (restart: () => void) => Promise<void>) {
+    const dir = mkdtempSync(pathJoin(tmpdir(), "play-"));
+    let open: DatabaseSync | undefined;
+    const start = () => {
+      open?.close();
+      open = openDatabase(pathJoin(dir, "quiz.db"));
+      app = createApp({ db: open, hub: new TickHub(open), baseUrl: "http://party.test", now: () => clock });
+    };
+    try {
+      start();
+      await scenario(start);
+    } finally {
+      open?.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it("resumes mid-Question with the answers given so far, and accepts the missing ones", async () => {
+    await withRestarts(async (restart) => {
+      const { gameId, host } = await setup(2);
+      const [a, b] = [await join(gameId), await join(gameId)];
+      await toPhase(gameId, host, ["question"]);
+      await answer(gameId, a, 0);
+      const before = await state(gameId);
+      const mineBefore = await me(gameId, a);
+
+      restart();
+
+      const after = { ...(await state(gameId)) };
+      expect(after).toMatchObject({ ...before, serverNow: clock });
+      expect(await me(gameId, a)).toEqual(mineBefore);
+      expect((await answer(gameId, a, 1)).status).toBe(409);
+      expect((await answer(gameId, b, 0)).status).toBe(201);
+      await toPhase(gameId, host, ["closed", "revealed"]);
+      expect((await me(gameId, a)).score).toBe(1000);
+    });
+  });
+
+  it("resumes mid-Leaderboard with identical Scores, and carries on to the next Question", async () => {
+    await withRestarts(async (restart) => {
+      const { gameId, host } = await setup(2);
+      const [a, b] = [await join(gameId), await join(gameId)];
+      await toPhase(gameId, host, ["question"]);
+      clock += 5000;
+      await answer(gameId, a, 0);
+      await answer(gameId, b, 1);
+      await toPhase(gameId, host, ["closed", "revealed", "leaderboard"]);
+      const before = await state(gameId);
+      const mineBefore = await me(gameId, a);
+
+      restart();
+
+      expect(await state(gameId)).toEqual(before);
+      expect(await me(gameId, a)).toEqual(mineBefore);
+      await toPhase(gameId, host, ["question"]);
+      expect((await state(gameId)).position).toBe(2);
+    });
   });
 });
