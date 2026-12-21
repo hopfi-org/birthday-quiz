@@ -1,6 +1,6 @@
 # Run in Docker on the Host's laptop first, designed to be portable to online hosting
 
-The standard setup is one Docker container on the Host's laptop, with Players on the local Wi-Fi reaching it through the laptop's LAN address. This avoids depending on internet at the party. Nothing in the app may assume the local network: the public address is configurable (a `BASE_URL` setting, defaulting to the detected LAN IP, and used for the Presenter Screen's QR code), and all state lives in one data volume (see ADR-0001). The same image can then run on a small VPS or a container host.
+The standard setup is one Docker container on the Host's laptop, with Players on the local Wi-Fi reaching it through the laptop's LAN address. This avoids depending on internet at the party. Nothing in the app may assume the local network: the public address is configurable (a `BASE_URL` setting, defaulting to the detected LAN IP, and used for the Presenter Screen's QR code), and all state lives in one data volume (see ADR-0001). The same image can then run on a small VPS or a container host. The app listens on port 3000 inside the container, which compose publishes on host port 80 by default (overridable with `PORT`), so the QR code and printed addresses need no port number.
 
 ## Consequences
 

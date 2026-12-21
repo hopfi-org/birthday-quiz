@@ -2,31 +2,44 @@
 
 A live party quiz: the Host runs it on a beamer (Presenter Screen), Players answer on their phones. Terms are defined in [GLOSSARY.md](GLOSSARY.md); decisions in [docs/adr/](docs/adr/).
 
-## Run it locally (Docker)
+How to prepare a Quiz and run a Game is explained in the Host guide inside the app (see [#23](https://github.com/hopfi-org/birthday-quiz/issues/23)). This README covers installation.
 
-Requires Docker with Compose.
+## Install and run (Docker)
+
+Requires Docker with Compose, and a laptop on the same Wi-Fi as the Players' phones.
 
 ```sh
 scripts/setup.sh
 ```
 
-This builds the image, starts the app and prints the address phones on the same Wi-Fi can open. The address comes from `BASE_URL`, which defaults to your detected LAN IP; override it with `BASE_URL=http://192.168.1.20:3000 scripts/setup.sh` (also how you configure a public address when hosting online). `PORT` changes the port (default 3000). Behind a reverse proxy, set `TRUST_PROXY=1` so the Join Code rate limit (10 wrong codes per minute) tells guests apart by the proxy's `X-Forwarded-For` instead of treating them as one client.
+This builds the image, starts the app and prints the addresses to open, for example:
 
-All state lives in `data/` (a single SQLite file), mounted as a volume. Back it up by copying that folder.
+```text
+Phones on the same Wi-Fi: http://192.168.1.20/play
+Host editor:              http://192.168.1.20/host
+Presenter Screen:         http://192.168.1.20/present
+```
+
+The app is published on **port 80**, so the addresses have no port number. Inside the container it listens on 3000; only the published port changes.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `PORT` | `80` | Port published on the host. `PORT=8080 scripts/setup.sh` prints addresses ending in `:8080`. |
+| `BASE_URL` | `http://<detected LAN IP>` | Public address used for the QR code and printed addresses, e.g. `BASE_URL=http://192.168.1.20 scripts/setup.sh`. Set it when the detected address is wrong or when hosting online. |
+| `HOST_TOKEN_TIMEOUT_MINUTES` | `120` | Minutes a Host token may sit unused before the Host password is asked again (a positive whole number; the app refuses to start otherwise). |
+| `TRUST_PROXY` | off | Set to `1` behind a reverse proxy, so the Join Code rate limit (10 wrong codes per minute) tells guests apart by the proxy's `X-Forwarded-For` instead of treating them as one client. |
+
+Upgrading from an older install that used port 3000: unset any `BASE_URL` ending in `:3000` that you exported in your shell, and run `scripts/setup.sh` again.
+
+Settings are read from the environment of the command, e.g. `PORT=8080 HOST_TOKEN_TIMEOUT_MINUTES=30 scripts/setup.sh`.
+
+Without the script, start it yourself with `BASE_URL=http://192.168.1.20 docker compose up -d --build`. Compose refuses to start when `BASE_URL` is unset. Set `HOST_UID` and `HOST_GID` (`id -u`, `id -g`) too if you want files in `data/` to belong to you.
 
 Views: `/host` (Host editor), `/present` (Presenter Screen), `/play` (Player View). Health check: `/api/health`.
 
-### Preparing a Quiz
+### Data and backup
 
-Open `/host`, create a Quiz and choose its Host password (every Quiz has its own). In the Host editor you can add, edit, reorder and delete multiple-choice Questions (2 to 6 answer options, a time limit of 5 to 120 seconds, 20 by default) and upload a background image per Question. Images are resized to fit 1920×1080, stored as JPEG in the database and capped at 10 MB per upload. Editing needs the Host password. Once entered, the browser keeps a Host token that stays valid while it is used and expires after 120 minutes without use, after which the browser asks for the password again. Set `HOST_TOKEN_TIMEOUT_MINUTES` (a positive whole number; the app refuses to start otherwise) to change that, e.g. `HOST_TOKEN_TIMEOUT_MINUTES=30 scripts/setup.sh`. Expired tokens are deleted from the database.
-
-### Running a Game
-
-On the Quiz page in the Host editor, press **Start Game**. This copies the Quiz into a new Game (later edits to the Quiz never reach a running Game) and opens the Presenter Screen at `/present/<game>`, which needs the Quiz's Host password in a browser that has not logged in yet. Show it on the beamer: it displays a QR code for the join address (built from `BASE_URL`), the short address `BASE_URL/play` with a 6-digit Join Code for phones that cannot scan, and the Players who have joined, live.
-
-Players scan the code and tap **Join the Game**. They get a random funny Alias (a name with an icon), no sign-up. A couple or group on one phone can tick the Team box and plays as a single Player. Aliases are never shared within a Game: the Quiz's own Aliases come first, then a built-in pool, and joining is never refused. A phone keeps its Alias after a reload. Players can still join while a Game is running (they start with 0 points), but not after it has finished.
-
-Restart the app with `docker compose restart` only when `BASE_URL` is set in your shell (the compose file requires it); otherwise run `scripts/setup.sh` again, which keeps `data/`.
+All state lives in `data/` (a single SQLite file), mounted as a volume. Back it up by copying that folder. Running `scripts/setup.sh` again rebuilds and restarts the app and keeps `data/`.
 
 ### Clean up
 
@@ -34,6 +47,13 @@ Restart the app with `docker compose restart` only when `BASE_URL` is set in you
 scripts/cleanup.sh               # stop and remove containers and the built image, keep data/
 scripts/cleanup.sh --delete-data # additionally delete data/ (your Quizzes and Games!)
 ```
+
+### Troubleshooting
+
+- **Port 80 is already in use** (another web server; the setup script says so when starting fails): pick another port, e.g. `PORT=8080 scripts/setup.sh`. Phones then use the address with `:8080`.
+- **Permission denied on port 80 with rootless Docker on Linux:** rootless Docker may refuse ports below 1024. Use `PORT=8080`, or allow it with `sudo sysctl net.ipv4.ip_unprivileged_port_start=80`. The container itself runs as an unprivileged user; that is not the cause.
+- **Phones cannot reach the address:** check that they are on the same Wi-Fi (not a guest network that isolates devices) and that the printed address is your laptop's, otherwise set `BASE_URL`.
+- **The app did not start:** `docker compose logs`.
 
 ## Develop
 
