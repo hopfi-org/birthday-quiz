@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/server/app.ts";
@@ -41,6 +42,15 @@ describe("Host guide", () => {
         expect(res.status, src).toBe(200);
         expect(res.headers.get("content-type")).toBe("image/png");
       }
+    }
+  });
+
+  it("shows every screenshot in the repo, so none goes stale unnoticed", async () => {
+    const app = appWith({ helpDir });
+    for (const language of ["en", "de"]) {
+      const html = await (await app.request(`/help/${language}`)).text();
+      const files = readdirSync(resolve(helpDir, "img", language)).filter((f) => f.endsWith(".png"));
+      for (const file of files) expect(html, file).toContain(`/help/img/${language}/${file}`);
     }
   });
 
