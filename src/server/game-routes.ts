@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import QRCode from "qrcode";
 import type { GameHub } from "./game-hub.ts";
 import type { Games } from "./games.ts";
+import type { Play } from "./play.ts";
 import type { Players } from "./players.ts";
 import type { Quizzes } from "./quizzes.ts";
 import { streamLatest } from "./sse.ts";
@@ -9,7 +10,7 @@ import { streamLatest } from "./sse.ts";
 /** Players one Game can hold. Far above any party; it only stops a script from growing the database without end. */
 const MAX_PLAYERS_PER_GAME = 2000;
 
-export function gameRoutes(games: Games, players: Players, hub: GameHub, quizzes: Quizzes): Hono {
+export function gameRoutes(games: Games, players: Players, hub: GameHub, quizzes: Quizzes, play: Play): Hono {
   const routes = new Hono();
 
   routes.get("/:gameId", (c) => {
@@ -37,6 +38,44 @@ export function gameRoutes(games: Games, players: Players, hub: GameHub, quizzes
     );
   };
 
+  /** Everything the screens show: the lobby plus the current Question phase. Public, like the lobby. */
+  const live = (gameId: string) => {
+    const state = lobby(gameId);
+    return state && { ...state, play: play.state(gameId) };
+  };
+
+  routes.get("/:gameId/state", (c) => {
+    const gameId = c.req.param("gameId");
+    return games.find(gameId) ? c.json(play.state(gameId)) : c.json({ error: "Game not found" }, 404);
+  });
+
+  /** The Host steps the Game by hand: show Question, close answers, reveal, Leaderboard, next. */
+  routes.post("/:gameId/advance", (c) => {
+    const game = games.find(c.req.param("gameId"));
+    if (!game) return c.json({ error: "Game not found" }, 404);
+    const token = c.req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+    if (!token || !quizzes.tokenOpens(game.quizId, token)) return c.json({ error: "Host password required" }, 401);
+    const state = play.advance(game.id);
+    if (!state) return c.json({ error: "This Game is already over" }, 409);
+    hub.publish(game.id);
+    return c.json(state);
+  });
+
+  routes.post("/:gameId/answers", async (c) => {
+    const game = games.find(c.req.param("gameId"));
+    if (!game) return c.json({ error: "Game not found" }, 404);
+    const token = c.req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+    const playerId = token ? players.idByToken(game.id, token) : undefined;
+    if (playerId === undefined) return c.json({ error: "Unknown Player" }, 401);
+    const body = (await c.req.json().catch(() => null)) as { choiceIndex?: unknown } | null;
+    const outcome = play.answer(game.id, playerId, body?.choiceIndex as number);
+    if (outcome === "invalid-choice") return c.json({ error: "Not an answer option" }, 400);
+    if (outcome === "not-open") return c.json({ error: "Answers are closed" }, 409);
+    if (outcome === "already-answered") return c.json({ error: "You already answered" }, 409);
+    hub.publish(game.id);
+    return c.json({ accepted: true }, 201);
+  });
+
   routes.get("/:gameId/lobby", (c) => {
     const state = lobby(c.req.param("gameId"));
     return state ? c.json(state) : c.json({ error: "Game not found" }, 404);
@@ -47,7 +86,7 @@ export function gameRoutes(games: Games, players: Players, hub: GameHub, quizzes
     if (!games.find(gameId)) return c.json({ error: "Game not found" }, 404);
     return streamLatest(c, {
       event: "lobby",
-      current: () => lobby(gameId),
+      current: () => live(gameId),
       subscribe: (notify) => hub.subscribe(gameId, notify),
     });
   });
@@ -74,7 +113,9 @@ export function gameRoutes(games: Games, players: Players, hub: GameHub, quizzes
   routes.get("/:gameId/players/me", (c) => {
     const token = c.req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
     const player = token ? players.byToken(c.req.param("gameId"), token) : undefined;
-    return player ? c.json(player) : c.json({ error: "Unknown Player" }, 401);
+    if (!player) return c.json({ error: "Unknown Player" }, 401);
+    const gameId = c.req.param("gameId");
+    return c.json({ ...player, ...play.forPlayer(gameId, players.idByToken(gameId, token)!) });
   });
 
   return routes;

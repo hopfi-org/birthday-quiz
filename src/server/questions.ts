@@ -102,7 +102,12 @@ export class Questions {
   }
 
   image(imageId: string): { data: Uint8Array; type: string } | undefined {
-    const row = this.db.prepare("SELECT image, image_type FROM questions WHERE image_id = ?").get(imageId) as
+    const row = this.db
+      .prepare(
+        `SELECT image, image_type FROM questions WHERE image_id = ?1
+         UNION ALL SELECT image, image_type FROM game_questions WHERE image_id = ?1`,
+      )
+      .get(imageId) as
       | { image: Uint8Array; image_type: string }
       | undefined;
     return row && { data: row.image, type: row.image_type };

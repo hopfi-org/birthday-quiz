@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
-import { api, ApiError, forgetToken, getToken, type GameData } from "../api.ts";
+import { api, ApiError, forgetToken, getToken, type GameData, type PlayState } from "../api.ts";
 import { useLobby } from "../useLobby.ts";
+import { Countdown } from "./Countdown.tsx";
 import { HostLogin } from "./host/HostLogin.tsx";
 
 export function PresenterScreen() {
@@ -56,12 +57,107 @@ function Game({ gameId }: { gameId: string }) {
         <HostLogin quizId={game.quizId} onLogin={setToken} />
       </main>
     );
-  return <Lobby game={game} />;
+  return <Live game={game} token={token} />;
 }
 
-function Lobby({ game }: { game: GameData }) {
+const NEXT_LABEL: Record<PlayState["phase"], string> = {
+  lobby: "Show first Question",
+  question: "Close answers",
+  closed: "Reveal answer",
+  revealed: "Show Leaderboard",
+  leaderboard: "Next Question",
+  finished: "",
+};
+
+function Live({ game, token }: { game: GameData; token: string }) {
   const lobby = useLobby(game.id);
-  const players = lobby?.players ?? [];
+  const [error, setError] = useState("");
+  if (!lobby) return <main><p>Loading…</p></main>;
+  const { play } = lobby;
+  const lastQuestion = play.position >= play.questionCount;
+  const label = play.phase === "leaderboard" && lastQuestion ? "Finish Game" : NEXT_LABEL[play.phase];
+  return (
+    <>
+      {play.phase === "lobby" ? <Lobby game={game} players={lobby.players} /> : <Stage game={game} play={play} />}
+      <footer class="host-controls">
+        {label && (
+          <button
+            type="button"
+            onClick={() =>
+              api.advance(game.id, token).then(
+                () => setError(""),
+                (err) => setError((err as Error).message),
+              )
+            }
+          >
+            {label}
+          </button>
+        )}
+        {error && <p role="alert" class="error">{error}</p>}
+      </footer>
+    </>
+  );
+}
+
+function Stage({ game, play }: { game: GameData; play: PlayState }) {
+  const q = play.question;
+  if (play.phase === "finished" || (play.phase === "leaderboard" && !q))
+    return (
+      <main class="presenter">
+        <h1>{game.title}</h1>
+        <h2>Final Leaderboard</h2>
+        <Leaderboard rows={play.leaderboard ?? []} />
+      </main>
+    );
+  return (
+    <main class="presenter">
+      <p class="hint">
+        Question {play.position} of {play.questionCount}
+      </p>
+      {play.phase === "leaderboard" ? (
+        <>
+          <h2>Leaderboard</h2>
+          <Leaderboard rows={play.leaderboard ?? []} />
+        </>
+      ) : (
+        q && (
+          <>
+            <h1 data-testid="question-text">{q.text}</h1>
+            {q.imageUrl && <img class="question-image" src={q.imageUrl} alt="" />}
+            {play.phase === "question" && <Countdown play={play} />}
+            <ol class="choices" aria-label="Answer options">
+              {q.options.map((option, i) => (
+                <li key={i} class={q.correctIndex === i ? "correct" : q.correctIndex !== undefined ? "wrong" : ""}>
+                  {option}
+                  {q.correctIndex === i && <strong> ✓ Correct</strong>}
+                </li>
+              ))}
+            </ol>
+            <p data-testid="answered-count">
+              {play.answeredCount} answered{play.phase === "closed" ? " · answers closed" : ""}
+            </p>
+          </>
+        )
+      )}
+    </main>
+  );
+}
+
+function Leaderboard({ rows }: { rows: NonNullable<PlayState["leaderboard"]> }) {
+  return (
+    <ol class="leaderboard" aria-label="Leaderboard">
+      {rows.map((r) => (
+        <li key={r.alias} data-rank={r.rank}>
+          <span class="rank">{r.rank}</span> <span aria-hidden="true">{r.icon}</span> {r.alias}
+          {r.isTeam && <span class="team"> · Team</span>}
+          <span class="score">{r.score}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Lobby({ game, players }: { game: GameData; players: { alias: string; icon: string; isTeam: boolean }[] }) {
   return (
     <main class="presenter">
       <h1>{game.title}</h1>

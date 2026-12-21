@@ -82,13 +82,32 @@ export function openDatabase(path: string): DatabaseSync {
       joined_at TEXT NOT NULL,
       UNIQUE (game_id, alias_name)
     );
+    -- One row per Player per Question; the UNIQUE key makes the first tap final. Times are epoch milliseconds.
+    CREATE TABLE IF NOT EXISTS answers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      game_question_id INTEGER NOT NULL REFERENCES game_questions(id) ON DELETE CASCADE,
+      player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+      choice_index INTEGER NOT NULL,
+      answered_at INTEGER NOT NULL,
+      points INTEGER NOT NULL,
+      UNIQUE (game_question_id, player_id)
+    );
     CREATE TABLE IF NOT EXISTS host_sessions (
       token_hash TEXT PRIMARY KEY,
       quiz_id TEXT NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
       created_at TEXT NOT NULL
     );
   `);
+  // Play state of a Game, added after the first release: databases created earlier get the columns here.
+  addColumn(db, "games", "phase", "TEXT NOT NULL DEFAULT 'lobby'");
+  addColumn(db, "games", "position", "INTEGER NOT NULL DEFAULT 0");
+  addColumn(db, "games", "question_opened_at", "INTEGER");
   return db;
+}
+
+function addColumn(db: DatabaseSync, table: string, column: string, definition: string): void {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!columns.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
 }
 
 /** Records one tick and returns its number: the skeleton's live server-pushed value. */

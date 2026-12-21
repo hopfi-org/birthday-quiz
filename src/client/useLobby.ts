@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { LobbyData } from "./api.ts";
 
-/** Subscribes to a Game's lobby over SSE and returns the latest state pushed by the server. */
+/** Subscribes to a Game over SSE and returns the latest state pushed by the server: lobby plus current Question. */
 export function useLobby(gameId: string): LobbyData | null {
   const [lobby, setLobby] = useState<LobbyData | null>(null);
   useEffect(() => {

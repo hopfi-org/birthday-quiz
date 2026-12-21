@@ -57,6 +57,14 @@ export class Players {
     return row && toPlayer(row);
   }
 
+  /** The Player's id for a browser token; internal, never sent to clients. */
+  idByToken(gameId: string, token: string): number | undefined {
+    const row = this.db.prepare("SELECT id FROM players WHERE game_id = ? AND token_hash = ?").get(gameId, sha256(token)) as
+      | { id: number }
+      | undefined;
+    return row?.id;
+  }
+
   count(gameId: string): number {
     return (this.db.prepare("SELECT COUNT(*) AS n FROM players WHERE game_id = ?").get(gameId) as { n: number }).n;
   }
