@@ -115,7 +115,9 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
       <main class="welcome">
         <h1>Game over</h1>
         <p>Your Score: <strong data-testid="my-score">{player.score}</strong></p>
-        {player.result && <p>You finished at rank {player.result.rank}</p>}
+        {player.result && (
+          <p>{play.phase === "finished" && player.result.rank === 1 && player.score > 0 ? "You won! 🏆" : `You finished at rank ${player.result.rank}`}</p>
+        )}
       </main>
     );
   if (!q) return <Welcome game={game} player={player} />;

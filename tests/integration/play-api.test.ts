@@ -442,3 +442,45 @@ describe("crash recovery", () => {
     });
   });
 });
+
+describe("finishing a Game", () => {
+  /** A one-Question Game where `a` and `b` both answer right at the same instant and `c` answers wrong. */
+  async function finishedWithTie() {
+    const { gameId, host } = await setup(1);
+    const [a, b, c] = [await join(gameId), await join(gameId), await join(gameId)];
+    await toPhase(gameId, host, ["question"]);
+    await answer(gameId, a, 0);
+    await answer(gameId, b, 0);
+    await answer(gameId, c, 1);
+    await toPhase(gameId, host, ["closed", "revealed", "leaderboard", "finished"]);
+    return { gameId, host, a, b, c };
+  }
+
+  it("shows tied top Scores as co-winners on the final Leaderboard", async () => {
+    const { gameId } = await finishedWithTie();
+    const final = (await state(gameId)).leaderboard!;
+    expect(final.map((r) => r.rank)).toEqual([1, 1, 3]);
+    expect(final.filter((r) => r.rank === 1).map((r) => r.score)).toEqual([1000, 1000]);
+  });
+
+  it("is read-only: answers, steps and new Players are refused and nothing changes", async () => {
+    const { gameId, host, a, c } = await finishedWithTie();
+    const before = await state(gameId);
+    expect((await answer(gameId, a, 0)).status).toBe(409);
+    expect((await answer(gameId, c, 0)).status).toBe(409);
+    expect((await advance(gameId, host)).status).toBe(409);
+    expect((await advance(gameId, host, { to: "adhoc" })).status).toBe(409);
+    expect((await json("POST", `/api/games/${gameId}/players`, {})).status).toBe(409);
+    expect(await state(gameId)).toEqual({ ...before, serverNow: expect.any(Number) });
+    expect((await me(gameId, c)).score).toBe(0);
+  });
+
+  it("starts a fresh copy when the same Quiz is started again", async () => {
+    const { gameId, host } = await finishedWithTie();
+    const quizId = ((await (await json("GET", `/api/games/${gameId}`)).json()) as { quizId: string }).quizId;
+    const again = (await (await json("POST", `/api/quizzes/${quizId}/games`, {}, host)).json()) as { id: string };
+    expect(again.id).not.toBe(gameId);
+    expect(await state(again.id)).toMatchObject({ phase: "lobby", position: 0, leaderboard: null });
+    expect((await state(gameId)).phase).toBe("finished");
+  });
+});
