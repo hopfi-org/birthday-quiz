@@ -29,12 +29,16 @@ _Avoid_: Group, couple, duo
 ### Content
 
 **Quiz**:
-The persistent template a Host prepares in advance: its Questions, its number of Ad Hoc Questions and its Host-authored Aliases. Starting a Game creates an instance from it.
+The persistent template a Host prepares in advance: its Questions, its number of Ad Hoc Questions, its Host-authored Aliases and its Language. Starting a Game creates an instance from it.
 _Avoid_: Template game, Game (a Game is one run of a Quiz)
 
 **Question**:
 A prepared item in a Quiz with question text, a background picture, answer options and a correct answer. It is either multiple choice or true/false.
 _Avoid_: Prepared question, item
+
+**Language**:
+English or German, chosen by the Host when creating a Quiz and changeable later. It decides the language of everything Players and the audience see (Player View, Presenter Screen, built-in Alias pool). Question texts are never translated. A Game copies the Language of its Quiz, so changing it affects only future Games.
+_Avoid_: Locale, translation
 
 **Ad Hoc Question**:
 A numbered true/false slot ("True/False 1..n") whose text is not stored in the Quiz. The Host reads it aloud, so Players can contribute their own questions.
@@ -46,8 +50,12 @@ _Avoid_: Live question, free question
 One live run of a Quiz at a party, created as a copy of the Quiz, with its own Players, answers and scores. Once finished it is read-only.
 _Avoid_: Session, round, match
 
+**Join Code**:
+A short 6-digit number identifying a running or waiting Game, shown on the Presenter Screen so Players whose phones cannot scan the QR code can join by typing it. It is unique among unfinished Games and stops working once the Game is finished.
+_Avoid_: Game ID, PIN, room code
+
 **Presenter Screen**:
-The view shown on the beamer: who joined, the current Question, the correct answer, the Leaderboard and finally the winner.
+The view shown on the beamer: how to join (QR code, address and Join Code), who joined, the current Question, the correct answer, the Leaderboard and finally the winner.
 _Avoid_: Host view, big screen
 
 **Player View**:
