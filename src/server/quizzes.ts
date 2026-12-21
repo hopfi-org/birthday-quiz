@@ -25,9 +25,24 @@ const hashPassword = (password: string, salt: Buffer) => scryptAsync(password, s
 /** Quizzes, their per-Quiz Host password, and the Host tokens that unlock editing (ADR-0002). */
 export class Quizzes {
   private db: DatabaseSync;
+  private now: () => number;
+  private timeoutMs: number;
+  /** A token is only rewritten when its last use is older than this, so reads do not write. */
+  private refreshAfterMs: number;
 
-  constructor(db: DatabaseSync) {
+  constructor(db: DatabaseSync, options: { now?: () => number; timeoutMs?: number } = {}) {
     this.db = db;
+    this.now = options.now ?? Date.now;
+    this.timeoutMs = options.timeoutMs ?? 120 * 60_000;
+    this.refreshAfterMs = Math.min(60_000, Math.floor(this.timeoutMs / 10));
+    // Tokens issued before expiry existed count as just used.
+    this.db.prepare("UPDATE host_sessions SET last_used_at = ? WHERE last_used_at IS NULL").run(this.now());
+    this.purgeExpired();
+  }
+
+  /** Deletes Host tokens that have been idle longer than the timeout. */
+  purgeExpired(): void {
+    this.db.prepare("DELETE FROM host_sessions WHERE last_used_at < ?").run(this.now() - this.timeoutMs);
   }
 
   async create(title: string, password: string): Promise<{ id: string; token: string }> {
@@ -95,17 +110,26 @@ export class Quizzes {
     return timingSafeEqual(candidate, Buffer.from(row.password_hash)) ? this.issueToken(id) : undefined;
   }
 
+  /** True when the token opens the Quiz and has not been idle too long; a successful check extends it. */
   tokenOpens(id: string, token: string): boolean {
-    return !!this.db
-      .prepare("SELECT 1 FROM host_sessions WHERE token_hash = ? AND quiz_id = ?")
-      .get(sha256(token), id);
+    const hash = sha256(token);
+    const row = this.db
+      .prepare("SELECT last_used_at FROM host_sessions WHERE token_hash = ? AND quiz_id = ?")
+      .get(hash, id) as { last_used_at: number } | undefined;
+    if (!row) return false;
+    const now = this.now();
+    if (now - row.last_used_at > this.timeoutMs) return false;
+    if (now - row.last_used_at > this.refreshAfterMs) {
+      this.db.prepare("UPDATE host_sessions SET last_used_at = ? WHERE token_hash = ?").run(now, hash);
+    }
+    return true;
   }
 
   private issueToken(quizId: string): string {
     const token = randomBytes(32).toString("hex");
     this.db
-      .prepare("INSERT INTO host_sessions (token_hash, quiz_id, created_at) VALUES (?, ?, ?)")
-      .run(sha256(token), quizId, new Date().toISOString());
+      .prepare("INSERT INTO host_sessions (token_hash, quiz_id, created_at, last_used_at) VALUES (?, ?, ?, ?)")
+      .run(sha256(token), quizId, new Date().toISOString(), this.now());
     return token;
   }
 }

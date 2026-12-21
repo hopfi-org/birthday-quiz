@@ -95,10 +95,13 @@ export function openDatabase(path: string): DatabaseSync {
     CREATE TABLE IF NOT EXISTS host_sessions (
       token_hash TEXT PRIMARY KEY,
       quiz_id TEXT NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL,
+      last_used_at INTEGER
     );
   `);
   // Play state of a Game, added after the first release: databases created earlier get the columns here.
+  // Host tokens expire after an idle time (epoch ms of the last use; NULL on rows from before, see Quizzes).
+  addColumn(db, "host_sessions", "last_used_at", "INTEGER");
   addColumn(db, "games", "phase", "TEXT NOT NULL DEFAULT 'lobby'");
   addColumn(db, "games", "position", "INTEGER NOT NULL DEFAULT 0");
   addColumn(db, "games", "question_opened_at", "INTEGER");

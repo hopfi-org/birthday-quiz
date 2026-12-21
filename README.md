@@ -18,7 +18,7 @@ Views: `/host` (Host editor), `/present` (Presenter Screen), `/play` (Player Vie
 
 ### Preparing a Quiz
 
-Open `/host`, create a Quiz and choose its Host password (every Quiz has its own). In the Host editor you can add, edit, reorder and delete multiple-choice Questions (2 to 6 answer options, a time limit of 5 to 120 seconds, 20 by default) and upload a background image per Question. Images are resized to fit 1920×1080, stored as JPEG in the database and capped at 10 MB per upload. Editing needs the Host password; after a restart the browser asks for it again only if it has no stored token.
+Open `/host`, create a Quiz and choose its Host password (every Quiz has its own). In the Host editor you can add, edit, reorder and delete multiple-choice Questions (2 to 6 answer options, a time limit of 5 to 120 seconds, 20 by default) and upload a background image per Question. Images are resized to fit 1920×1080, stored as JPEG in the database and capped at 10 MB per upload. Editing needs the Host password. Once entered, the browser keeps a Host token that stays valid while it is used and expires after 120 minutes without use, after which the browser asks for the password again. Set `HOST_TOKEN_TIMEOUT_MINUTES` (a positive whole number; the app refuses to start otherwise) to change that, e.g. `HOST_TOKEN_TIMEOUT_MINUTES=30 scripts/setup.sh`. Expired tokens are deleted from the database.
 
 ### Running a Game
 

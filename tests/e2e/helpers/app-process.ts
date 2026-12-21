@@ -27,9 +27,9 @@ export class AppProcess {
     return `http://localhost:${this.port}`;
   }
 
-  async start(): Promise<void> {
+  async start(env: Record<string, string> = {}): Promise<void> {
     this.child = spawn("node", ["--experimental-strip-types", "src/server/index.ts"], {
-      env: { ...process.env, PORT: String(this.port), DATA_DIR: this.dataDir, BASE_URL: this.url },
+      env: { ...process.env, PORT: String(this.port), DATA_DIR: this.dataDir, BASE_URL: this.url, ...env },
       stdio: "inherit",
     });
     for (let i = 0; i < 100; i++) {
