@@ -141,7 +141,7 @@ describe("joining a Game", () => {
     const { joined } = await join(gameId);
     const again = await me(gameId, joined.token);
     expect(again.status).toBe(200);
-    expect(((await again.json()) as Joined["player"])).toEqual(joined.player);
+    expect(((await again.json()) as Joined["player"])).toMatchObject(joined.player);
   });
 
   it("does not accept an unknown token, or a token from another Game", async () => {

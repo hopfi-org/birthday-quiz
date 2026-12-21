@@ -35,16 +35,48 @@ export interface GameData {
   questionCount: number;
 }
 
-export interface PlayerData {
+export type Phase = "lobby" | "question" | "closed" | "revealed" | "leaderboard" | "finished";
+
+export interface LeaderboardRow {
+  rank: number;
   alias: string;
   icon: string;
   isTeam: boolean;
   score: number;
 }
 
+export interface PlayState {
+  phase: Phase;
+  position: number;
+  questionCount: number;
+  serverNow: number;
+  question: {
+    text: string;
+    options: string[];
+    imageUrl: string | null;
+    timeLimitSeconds: number;
+    openedAt: number;
+    correctIndex?: number;
+  } | null;
+  answeredCount: number;
+  leaderboard: LeaderboardRow[] | null;
+}
+
+export interface PlayerData {
+  alias: string;
+  icon: string;
+  isTeam: boolean;
+  score: number;
+  /** The Player's answer to the current Question, if given. */
+  answer?: { choiceIndex: number } | null;
+  /** From the reveal on. */
+  result?: { correct: boolean; points: number; rank: number };
+}
+
 export interface LobbyData {
   status: GameData["status"];
   players: Pick<PlayerData, "alias" | "icon" | "isTeam">[];
+  play: PlayState;
 }
 
 const tokenKey = (quizId: string) => `host-token:${quizId}`;
@@ -74,6 +106,10 @@ export const api = {
   startGame: (quizId: string, token: string) =>
     request<{ id: string; joinUrl: string }>("POST", `/api/quizzes/${quizId}/games`, { token, body: json({}) }),
   presenterGame: (gameId: string, token: string) => request<GameData>("GET", `/api/games/${gameId}/presenter`, { token }),
+  advance: (gameId: string, token: string, seen: Pick<PlayState, "phase" | "position">) =>
+    request<PlayState>("POST", `/api/games/${gameId}/advance`, { token, body: json(seen) }),
+  answer: (gameId: string, token: string, choiceIndex: number) =>
+    request<{ accepted: true }>("POST", `/api/games/${gameId}/answers`, { token, body: json({ choiceIndex }) }),
   getGame: (gameId: string) => request<GameData>("GET", `/api/games/${gameId}`),
   joinGame: (gameId: string, isTeam: boolean) =>
     request<{ token: string; player: PlayerData }>("POST", `/api/games/${gameId}/players`, { body: json({ isTeam }) }),

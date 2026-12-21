@@ -7,6 +7,7 @@ import { latestTick } from "./db.ts";
 import { GameHub } from "./game-hub.ts";
 import { gameRoutes } from "./game-routes.ts";
 import { Games } from "./games.ts";
+import { Play } from "./play.ts";
 import { Players } from "./players.ts";
 import { quizRoutes } from "./quiz-routes.ts";
 import { Questions } from "./questions.ts";
@@ -18,13 +19,15 @@ export interface AppOptions {
   db: DatabaseSync;
   hub: TickHub;
   baseUrl: string;
+  /** Clock in epoch ms; tests replace it to control answer timing. */
+  now?: () => number;
   /** Directory with the built front end; omitted in tests. */
   clientDir?: string;
 }
 
 const VIEW_PATHS = ["/host", "/present", "/play"];
 
-export function createApp({ db, hub, baseUrl, clientDir }: AppOptions): Hono {
+export function createApp({ db, hub, baseUrl, clientDir, now }: AppOptions): Hono {
   const app = new Hono();
 
   app.get("/api/health", (c) => {
@@ -36,7 +39,7 @@ export function createApp({ db, hub, baseUrl, clientDir }: AppOptions): Hono {
   const games = new Games(db, baseUrl);
   const quizzes = new Quizzes(db);
   app.route("/api/quizzes", quizRoutes(quizzes, questions, games));
-  app.route("/api/games", gameRoutes(games, new Players(db), new GameHub(), quizzes));
+  app.route("/api/games", gameRoutes(games, new Players(db), new GameHub(), quizzes, new Play(db, now)));
 
   // Image ids are unguessable and change on every upload, so the URL can be public and cached forever.
   app.get("/api/images/:imageId", (c) => {
