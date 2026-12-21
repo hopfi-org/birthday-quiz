@@ -5,6 +5,9 @@ export type Phase = "lobby" | "question" | "closed" | "revealed" | "leaderboard"
 
 export const MAX_POINTS = 1000;
 export const MIN_POINTS = 500;
+/** Ad Hoc voting window: the Host reads the question aloud first, and closes voting by hand anyway. */
+export const AD_HOC_TIME_LIMIT_SECONDS = 30;
+const AD_HOC_OPTIONS = ["True", "False"];
 
 /** Correct = 1000 points falling linearly to 500 at the time limit; wrong = 0. */
 export function pointsFor(correct: boolean, elapsedMs: number, timeLimitSeconds: number): number {
@@ -38,6 +41,10 @@ export interface PlayState {
     correctIndex?: number;
   } | null;
   answeredCount: number;
+  /** The Ad Hoc slot on screen, while the Host is in Ad Hoc mode. */
+  adHoc: { slot: number; total: number } | null;
+  /** Ad Hoc slots the Host has not used yet. */
+  adHocLeft: number;
   /** Only while the Leaderboard is shown, and after the last Question. */
   leaderboard: LeaderboardRow[] | null;
 }
@@ -54,10 +61,22 @@ interface GameRow {
   phase: Phase;
   position: number;
   question_opened_at: number | null;
+  adhoc_total: number;
+  adhoc_used: number;
+  adhoc_slot: number;
+}
+
+/** What the Host can ask `advance` to do besides "the next phase". */
+export interface AdvanceOptions {
+  /** From a Leaderboard: enter Ad Hoc mode, or (inside it) go back to the Quiz. */
+  to?: "adhoc" | "quiz";
+  /** Closing voting on an Ad Hoc Question: the Host marks the correct answer (0 = True, 1 = False). */
+  correctIndex?: number;
 }
 
 interface QuestionRow {
   id: number;
+  kind: string;
   text: string;
   options: string;
   correct_index: number;
@@ -85,44 +104,99 @@ export class Play {
   }
 
   private game(gameId: string): GameRow {
-    return this.db.prepare("SELECT phase, position, question_opened_at FROM games WHERE id = ?").get(gameId) as unknown as GameRow;
+    return this.db
+      .prepare("SELECT phase, position, question_opened_at, adhoc_total, adhoc_used, adhoc_slot FROM games WHERE id = ?")
+      .get(gameId) as unknown as GameRow;
+  }
+
+  /** The Question on screen: an Ad Hoc slot (stored at position −slot) or the Quiz's Question at the Game's position. */
+  private current(gameId: string, game: GameRow): QuestionRow | undefined {
+    if (game.adhoc_slot > 0) return this.question(gameId, -game.adhoc_slot);
+    return game.position > 0 ? this.question(gameId, game.position) : undefined;
   }
 
   private question(gameId: string, position: number): QuestionRow | undefined {
     return this.db
       .prepare(
-        `SELECT id, text, options, correct_index, time_limit_seconds, image_id
+        `SELECT id, kind, text, options, correct_index, time_limit_seconds, image_id
          FROM game_questions WHERE game_id = ? AND position = ?`,
       )
       .get(gameId, position) as QuestionRow | undefined;
   }
 
   private questionCount(gameId: string): number {
-    return (this.db.prepare("SELECT COUNT(*) AS n FROM game_questions WHERE game_id = ?").get(gameId) as { n: number }).n;
+    return (this.db.prepare("SELECT COUNT(*) AS n FROM game_questions WHERE game_id = ? AND position > 0").get(gameId) as { n: number }).n;
   }
 
   /**
-   * The next phase. Refused (`"over"`, or `"stale"` when the caller saw an older phase, such as a double-click)
-   * so that one Host action never moves the Game twice. Points are added to Scores at the reveal.
+   * The next phase. Refused (`"over"`, `"invalid"` for a move the Game's phase does not allow, or `"stale"` when the
+   * caller saw an older phase, such as a double-click) so that one Host action never moves the Game twice.
+   * Points are added to Scores at the reveal.
    */
-  advance(gameId: string, seen?: { phase: Phase; position: number }): PlayState | "over" | "stale" {
+  advance(gameId: string, seen?: { phase: Phase; position: number }, options: AdvanceOptions = {}): PlayState | "over" | "stale" | "invalid" {
     const game = this.game(gameId);
     if (seen && (seen.phase !== game.phase || seen.position !== game.position)) return "stale";
-    let next = NEXT[game.phase];
-    if (!next) return "over";
+    if (game.phase === "finished") return "over";
+    const inAdHoc = game.adhoc_slot > 0;
+    const { to } = options;
+    if (to !== undefined && to !== "adhoc" && to !== "quiz") return "invalid";
+    if (to === "adhoc" && (inAdHoc || game.phase !== "leaderboard" || game.adhoc_used >= game.adhoc_total)) return "invalid";
+    if (to === "quiz" && (!inAdHoc || game.phase !== "leaderboard")) return "invalid";
+
+    if (to === "adhoc") return this.openAdHoc(gameId, game.adhoc_used + 1);
+    if (inAdHoc && game.phase === "leaderboard") {
+      if (to === "quiz" || game.adhoc_used >= game.adhoc_total) {
+        this.db.prepare("UPDATE games SET adhoc_slot = 0 WHERE id = ?").run(gameId);
+        return this.state(gameId);
+      }
+      return this.openAdHoc(gameId, game.adhoc_used + 1);
+    }
+    if (inAdHoc && game.phase === "closed") {
+      const { correctIndex } = options;
+      if (correctIndex !== 0 && correctIndex !== 1) return "invalid";
+      inTransaction(this.db, () => {
+        const question = this.current(gameId, game)!;
+        this.db.prepare("UPDATE game_questions SET correct_index = ? WHERE id = ?").run(correctIndex, question.id);
+        // Speed points were stored for every vote while the correct answer was still unknown: the wrong ones earn nothing.
+        this.db.prepare("UPDATE answers SET points = 0 WHERE game_question_id = ? AND choice_index != ?").run(question.id, correctIndex);
+        this.applyPoints(gameId, question.id);
+        this.db.prepare("UPDATE games SET phase = 'revealed' WHERE id = ?").run(gameId);
+      });
+      return this.state(gameId);
+    }
+
+    let next = NEXT[game.phase]!;
     let position = game.position;
     if (next === "question") {
       position += 1;
       if (position > this.questionCount(gameId)) next = "finished";
     }
     inTransaction(this.db, () => {
-      if (next === "revealed") this.applyPoints(gameId, this.question(gameId, game.position)!.id);
+      if (next === "revealed") this.applyPoints(gameId, this.current(gameId, game)!.id);
       if (next === "question")
         this.db.prepare("UPDATE games SET phase = ?, position = ?, question_opened_at = ?, status = 'running' WHERE id = ?").run(next, position, this.now(), gameId);
       else
         this.db
           .prepare("UPDATE games SET phase = ?, status = ? WHERE id = ?")
           .run(next, next === "finished" ? "finished" : "running", gameId);
+    });
+    return this.state(gameId);
+  }
+
+  /** Puts Ad Hoc slot `slot` on screen with voting open. The question text is not stored: the Host reads it aloud. */
+  private openAdHoc(gameId: string, slot: number): PlayState {
+    inTransaction(this.db, () => {
+      this.db
+        .prepare(
+          `INSERT INTO game_questions (game_id, position, kind, text, options, correct_index, time_limit_seconds)
+           VALUES (?, ?, 'ad_hoc', '', ?, -1, ?)`,
+        )
+        .run(gameId, -slot, JSON.stringify(AD_HOC_OPTIONS), AD_HOC_TIME_LIMIT_SECONDS);
+      this.db
+        .prepare(
+          "UPDATE games SET phase = 'question', question_opened_at = ?, adhoc_used = ?, adhoc_slot = ?, status = 'running' WHERE id = ?",
+        )
+        .run(this.now(), slot, slot, gameId);
     });
     return this.state(gameId);
   }
@@ -141,13 +215,14 @@ export class Play {
   answer(gameId: string, playerId: number, choiceIndex: number): AnswerOutcome {
     const game = this.game(gameId);
     if (game.phase !== "question") return "not-open";
-    const question = this.question(gameId, game.position)!;
+    const question = this.current(gameId, game)!;
     const options = JSON.parse(question.options) as string[];
     if (!Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex >= options.length) return "invalid-choice";
     const answeredAt = this.now();
     const elapsed = answeredAt - game.question_opened_at!;
     if (elapsed > question.time_limit_seconds * 1000) return "not-open";
-    const points = pointsFor(choiceIndex === question.correct_index, elapsed, question.time_limit_seconds);
+    // An Ad Hoc answer is not known yet: every vote gets its speed points, and the reveal takes them from the wrong ones.
+    const points = pointsFor(question.kind === "ad_hoc" || choiceIndex === question.correct_index, elapsed, question.time_limit_seconds);
     const result = this.db
       .prepare(
         `INSERT OR IGNORE INTO answers (game_question_id, player_id, choice_index, answered_at, points)
@@ -160,7 +235,7 @@ export class Play {
   state(gameId: string): PlayState {
     const game = this.game(gameId);
     const revealed = game.phase === "revealed" || game.phase === "leaderboard";
-    const question = game.position > 0 ? this.question(gameId, game.position) : undefined;
+    const question = this.current(gameId, game);
     const answeredCount = question
       ? (this.db.prepare("SELECT COUNT(*) AS n FROM answers WHERE game_question_id = ?").get(question.id) as { n: number }).n
       : 0;
@@ -181,6 +256,8 @@ export class Play {
             }
           : null,
       answeredCount,
+      adHoc: game.adhoc_slot > 0 ? { slot: game.adhoc_slot, total: game.adhoc_total } : null,
+      adHocLeft: game.adhoc_total - game.adhoc_used,
       leaderboard: game.phase === "leaderboard" || game.phase === "finished" ? this.leaderboard(gameId) : null,
     };
   }
@@ -202,7 +279,7 @@ export class Play {
   /** What one Player did on the current Question; the outcome appears only once the answer is revealed. */
   forPlayer(gameId: string, playerId: number): PlayerPlay {
     const game = this.game(gameId);
-    const question = game.position > 0 ? this.question(gameId, game.position) : undefined;
+    const question = this.current(gameId, game);
     const row =
       question &&
       (this.db

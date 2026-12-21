@@ -140,9 +140,9 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
   return (
     <main>
       <p class="hint">
-        Question {play.position} of {play.questionCount}
+        {play.adHoc ? `Ad Hoc ${play.adHoc.slot} of ${play.adHoc.total}: listen to the Host` : `Question ${play.position} of ${play.questionCount}`}
       </p>
-      <h1>{q.text}</h1>
+      <h1>{play.adHoc ? `True/False ${play.adHoc.slot}` : q.text}</h1>
       {play.phase === "question" && mine === undefined && <Countdown play={play} />}
       <div class="answer-buttons">
         {q.options.map((option, i) => (

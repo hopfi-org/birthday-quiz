@@ -102,6 +102,11 @@ export function openDatabase(path: string): DatabaseSync {
   addColumn(db, "games", "phase", "TEXT NOT NULL DEFAULT 'lobby'");
   addColumn(db, "games", "position", "INTEGER NOT NULL DEFAULT 0");
   addColumn(db, "games", "question_opened_at", "INTEGER");
+  // Ad Hoc mode: the Quiz's number of slots, copied into each Game with how many were used and which one is on screen.
+  addColumn(db, "quizzes", "adhoc_count", "INTEGER NOT NULL DEFAULT 0");
+  addColumn(db, "games", "adhoc_total", "INTEGER NOT NULL DEFAULT 0");
+  addColumn(db, "games", "adhoc_used", "INTEGER NOT NULL DEFAULT 0");
+  addColumn(db, "games", "adhoc_slot", "INTEGER NOT NULL DEFAULT 0");
   return db;
 }
 

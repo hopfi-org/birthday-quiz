@@ -7,6 +7,11 @@ export interface QuizSummary {
   title: string;
 }
 
+export interface QuizDetails extends QuizSummary {
+  /** How many Ad Hoc Questions the Host may run in a Game of this Quiz. */
+  adHocCount: number;
+}
+
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 // Async, so hashing does not block the event loop (and with it the live SSE streams).
 const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>;
@@ -33,12 +38,19 @@ export class Quizzes {
     return this.db.prepare("SELECT id, title FROM quizzes ORDER BY created_at, id").all() as unknown as QuizSummary[];
   }
 
-  find(id: string): QuizSummary | undefined {
-    return this.db.prepare("SELECT id, title FROM quizzes WHERE id = ?").get(id) as QuizSummary | undefined;
+  find(id: string): QuizDetails | undefined {
+    const row = this.db.prepare("SELECT id, title, adhoc_count FROM quizzes WHERE id = ?").get(id) as
+      | { id: string; title: string; adhoc_count: number }
+      | undefined;
+    return row && { id: row.id, title: row.title, adHocCount: row.adhoc_count };
   }
 
   rename(id: string, title: string): void {
     this.db.prepare("UPDATE quizzes SET title = ? WHERE id = ?").run(title, id);
+  }
+
+  setAdHocCount(id: string, count: number): void {
+    this.db.prepare("UPDATE quizzes SET adhoc_count = ? WHERE id = ?").run(count, id);
   }
 
   /** Returns a new Host token when the password matches, otherwise undefined. */
