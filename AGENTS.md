@@ -12,6 +12,12 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 
 Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+## Testing
+
+- A fresh worktree has no `node_modules`: run `npm ci` in it before running any tests.
+- Integration tests (`tests/integration`, vitest) call the Hono app directly with an in-memory SQLite database (`openDatabase(":memory:")`); use a temp-file database when a test must reopen it.
+- E2E tests (`tests/e2e`, Playwright) drive the built app in a browser. For restart or crash scenarios use `AppProcess` (`tests/e2e/helpers/app-process.ts`), which runs the app as its own process on a data directory.
+
 ## Git workflow
 
 - Every new branch uses a git worktree, never a plain `git checkout -b` in the main checkout. Create it as a sibling of this repo in the projects directory (`/Users/hpfister/Development/Projects/softabout/`): `git worktree add ../birthday-quiz-<branch-name> -b <branch-name>`.
