@@ -302,6 +302,7 @@ export class Play {
     const game = this.game(gameId);
     const revealed = game.phase === "revealed" || game.phase === "leaderboard";
     const question = this.current(gameId, game);
+    const leaderboard = game.phase === "leaderboard" || game.phase === "finished" ? this.leaderboard(gameId) : null;
     const answeredCount = question
       ? (this.db.prepare("SELECT COUNT(*) AS n FROM answers WHERE game_question_id = ?").get(question.id) as { n: number }).n
       : 0;
@@ -324,8 +325,8 @@ export class Play {
       answeredCount,
       adHoc: game.adhoc_slot > 0 ? { slot: game.adhoc_slot, total: game.adhoc_total } : null,
       adHocLeft: game.adhoc_total - game.adhoc_used,
-      leaderboard: game.phase === "leaderboard" || game.phase === "finished" ? this.leaderboard(gameId) : null,
-      podium: game.phase === "finished" ? { places: podiumPlaces(this.leaderboard(gameId)), revealed: game.podium_revealed } : null,
+      leaderboard,
+      podium: game.phase === "finished" ? { places: podiumPlaces(leaderboard!), revealed: game.podium_revealed } : null,
       collage: game.phase === "finished" ? this.pictures.collage(gameId) : null,
     };
   }

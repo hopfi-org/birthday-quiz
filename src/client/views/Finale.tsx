@@ -43,9 +43,12 @@ function Podium({ podium }: { podium: PodiumData }) {
         const order = podium.places.findIndex((p) => p.place === place);
         const players = order < 0 ? [] : podium.places[order].players;
         const revealed = order >= 0 && order < podium.revealed;
+        // An empty place (a tie took it) looks covered like the others until a better place is revealed: showing it
+        // bare earlier would give the tie away.
+        const bare = order < 0 && podium.places.slice(0, podium.revealed).some((p) => p.place < place);
         const caption = place === 1 && revealed ? (players.length > 1 ? t.coWinners : t.winner) : t.placeName(place);
         return (
-          <div key={place} class={`podium-step place-${place}`} data-testid={`podium-place-${place}`} data-revealed={String(revealed)} data-empty={String(order < 0)}>
+          <div key={place} class={`podium-step place-${place}`} data-testid={`podium-place-${place}`} data-revealed={String(revealed)} data-empty={String(bare)}>
             {revealed ? (
               <div class={order >= revealedOnMount.current ? "podium-players rise" : "podium-players"}>
                 <p class="podium-caption">{caption}</p>
@@ -63,7 +66,7 @@ function Podium({ podium }: { podium: PodiumData }) {
                 </ul>
               </div>
             ) : (
-              order >= 0 && (
+              !bare && (
                 <p class="podium-hidden" aria-label={t.placeName(place)}>
                   ?
                 </p>

@@ -336,7 +336,7 @@
   color: var(--medal-bronze);
 }
 
-/* An empty place (a tie took it) is a bare step. */
+/* An empty place (a tie took it), once the reveal has passed it, is a bare step. */
 .podium-step[data-empty="true"] .podium-block {
   opacity: 0.5;
 }
