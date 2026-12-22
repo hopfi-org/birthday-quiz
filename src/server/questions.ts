@@ -1,7 +1,7 @@
-import { randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { inTransaction } from "./db.ts";
 import type { StoredImage } from "./images.ts";
+import { type Picture, Pictures } from "./pictures.ts";
 
 export type QuestionKind = "multiple_choice" | "true_false";
 
@@ -18,7 +18,7 @@ export interface QuestionInput {
 
 export interface Question extends QuestionInput {
   id: number;
-  imageUrl: string | null;
+  pictures: Picture[];
 }
 
 interface Row {
@@ -28,34 +28,37 @@ interface Row {
   options: string;
   correct_index: number;
   time_limit_seconds: number;
-  image_id: string | null;
 }
 
-const toQuestion = (r: Row): Question => ({
+const toQuestion = (r: Row, pictures: Picture[]): Question => ({
   id: r.id,
   kind: r.kind,
   text: r.text,
   options: JSON.parse(r.options),
   correctIndex: r.correct_index,
   timeLimitSeconds: r.time_limit_seconds,
-  imageUrl: r.image_id ? `/api/images/${r.image_id}` : null,
+  pictures,
 });
 
-const COLUMNS = "id, kind, text, options, correct_index, time_limit_seconds, image_id";
+const COLUMNS = "id, kind, text, options, correct_index, time_limit_seconds";
 
 /** A Quiz's Questions, in the Host's chosen order. Every method is scoped to one Quiz. */
 export class Questions {
   private db: DatabaseSync;
+  private pictures: Pictures;
 
   constructor(db: DatabaseSync) {
     this.db = db;
+    this.pictures = new Pictures(db);
   }
+
+  private withPictures = (r: Row): Question => toQuestion(r, this.pictures.of("question", r.id));
 
   list(quizId: string): Question[] {
     const rows = this.db
       .prepare(`SELECT ${COLUMNS} FROM questions WHERE quiz_id = ? ORDER BY position, id`)
       .all(quizId) as unknown as Row[];
-    return rows.map(toQuestion);
+    return rows.map(this.withPictures);
   }
 
   add(quizId: string, input: QuestionInput): Question {
@@ -74,7 +77,7 @@ export class Questions {
     const row = this.db
       .prepare(`SELECT ${COLUMNS} FROM questions WHERE quiz_id = ? AND id = ?`)
       .get(quizId, id) as Row | undefined;
-    return row && toQuestion(row);
+    return row && this.withPictures(row);
   }
 
   update(quizId: string, id: number, input: QuestionInput): Question | undefined {
@@ -90,33 +93,15 @@ export class Questions {
     return this.db.prepare("DELETE FROM questions WHERE quiz_id = ? AND id = ?").run(quizId, id).changes > 0;
   }
 
-  /** Stores the image under a fresh id, so a replaced image's old URL stops working. */
-  setImage(quizId: string, id: number, image: StoredImage): Question | undefined {
-    const imageId = randomBytes(12).toString("hex");
-    this.db
-      .prepare("UPDATE questions SET image = ?, image_type = ?, image_id = ? WHERE quiz_id = ? AND id = ?")
-      .run(image.data, image.type, imageId, quizId, id);
-    return this.get(quizId, id);
+  /** Adds a Picture to the Question: "full" when it already has the most allowed, undefined if there is no such Question. */
+  addPicture(quizId: string, id: number, image: StoredImage, seed?: number): Question | "full" | undefined {
+    if (!this.get(quizId, id)) return undefined;
+    return this.pictures.add(id, image, seed) ? this.get(quizId, id) : "full";
   }
 
-  clearImage(quizId: string, id: number): boolean {
-    return (
-      this.db
-        .prepare("UPDATE questions SET image = NULL, image_type = NULL, image_id = NULL WHERE quiz_id = ? AND id = ?")
-        .run(quizId, id).changes > 0
-    );
-  }
-
-  image(imageId: string): { data: Uint8Array; type: string } | undefined {
-    const row = this.db
-      .prepare(
-        `SELECT image, image_type FROM questions WHERE image_id = ?1
-         UNION ALL SELECT image, image_type FROM game_questions WHERE image_id = ?1`,
-      )
-      .get(imageId) as
-      | { image: Uint8Array; image_type: string }
-      | undefined;
-    return row && { data: row.image, type: row.image_type };
+  /** Removes one Picture; false unless it belongs to this Question of this Quiz. */
+  removePicture(quizId: string, id: number, pictureId: string): boolean {
+    return !!this.get(quizId, id) && this.pictures.remove(id, pictureId);
   }
 
   /** Applies a new order; `order` must list exactly this Quiz's Question ids. Returns false otherwise. */

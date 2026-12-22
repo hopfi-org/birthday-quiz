@@ -4,7 +4,7 @@ import { LanguageProvider, messagesFor, useT } from "../i18n.tsx";
 import { useLobby } from "../useLobby.ts";
 import { Countdown } from "./Countdown.tsx";
 import { HostLogin } from "./host/HostLogin.tsx";
-import { OptionBadge } from "./OptionBadge.tsx";
+import { QuestionSlide } from "./QuestionSlide.tsx";
 
 export function PresenterScreen() {
   const gameId = location.pathname.split("/")[2];
@@ -150,37 +150,32 @@ function Stage({ game, play }: { game: GameData; play: PlayState }) {
       </main>
     );
   }
+  const hint = play.adHoc ? t.adHocOf(play.adHoc.slot, play.adHoc.total) : t.questionOf(play.position, play.questionCount);
+  if (play.phase === "leaderboard")
+    return (
+      <main class="presenter">
+        <p class="hint">{hint}</p>
+        <h2>{t.leaderboard}</h2>
+        <Leaderboard rows={play.leaderboard ?? []} />
+      </main>
+    );
+  if (!q) return <main class="presenter" />;
+  // question, closed and revealed: the same slide, so the Pictures stay where they are between the phases.
   return (
-    <main class="presenter">
-      <p class="hint">
-        {play.adHoc ? t.adHocOf(play.adHoc.slot, play.adHoc.total) : t.questionOf(play.position, play.questionCount)}
-      </p>
-      {play.phase === "leaderboard" ? (
-        <>
-          <h2>{t.leaderboard}</h2>
-          <Leaderboard rows={play.leaderboard ?? []} />
-        </>
-      ) : (
-        q && (
-          <>
-            <h1 data-testid="question-text">{play.adHoc ? t.adHocTitle(play.adHoc.slot) : q.text}</h1>
-            {q.imageUrl && <img class="question-image" src={q.imageUrl} alt="" />}
-            {play.phase === "question" && <Countdown play={play} />}
-            <ol class="choices" aria-label={t.answerOptionsAria}>
-              {q.options.map((option, i) => (
-                <li key={i} class={q.correctIndex === i ? "correct" : q.correctIndex !== undefined ? "wrong" : ""}>
-                  <OptionBadge index={i} />
-                  <span>{option}</span>
-                  {q.correctIndex === i && <strong>{t.correctMark}</strong>}
-                </li>
-              ))}
-            </ol>
-            <p data-testid="answered-count">
-              {t.answeredCount(play.answeredCount)}{play.phase === "closed" ? t.answersClosedSuffix : ""}
-            </p>
-          </>
-        )
-      )}
+    <main class="presenter presenter-slide">
+      <QuestionSlide
+        hint={hint}
+        text={play.adHoc ? t.adHocTitle(play.adHoc.slot) : q.text}
+        options={q.options}
+        pictures={q.pictures}
+        correctIndex={q.correctIndex}
+        timer={play.phase === "question" && <Countdown play={play} />}
+        footer={
+          <p class="answered" data-testid="answered-count">
+            {t.answeredCount(play.answeredCount)}{play.phase === "closed" ? t.answersClosedSuffix : ""}
+          </p>
+        }
+      />
     </main>
   );
 }

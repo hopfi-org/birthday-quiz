@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join as pathJoin } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import sharp from "sharp";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/server/app.ts";
 import { openDatabase } from "../../src/server/db.ts";
@@ -96,6 +97,60 @@ describe("stepping through a Question", () => {
     expect((await state(gameId)).question).not.toHaveProperty("correctIndex");
     await toPhase(gameId, host, ["revealed"]);
     expect((await state(gameId)).question?.correctIndex).toBe(0);
+  });
+});
+
+describe("Pictures in a Game", () => {
+  const png = (width: number, height: number) =>
+    sharp({ create: { width, height, channels: 3, background: "#c82864" } }).png().toBuffer();
+
+  /** A Quiz whose first Question has a landscape and a portrait Picture, and a started Game. */
+  async function gameWithPictures() {
+    const quiz = (await (await json("POST", "/api/quizzes", { title: "Anna's 40th", password: "cake" })).json()) as { id: string; token: string };
+    const question = (await (
+      await json("POST", `/api/quizzes/${quiz.id}/questions`, { text: "Where?", options: ["a", "b"], correctIndex: 0 }, quiz.token)
+    ).json()) as { id: number };
+    let pictures: { id: string; url: string; width: number; height: number; seed: number }[] = [];
+    for (const [w, h] of [[600, 400], [300, 450]]) {
+      const res = await app.request(`/api/quizzes/${quiz.id}/questions/${question.id}/pictures`, {
+        method: "POST",
+        headers: { "content-type": "image/png", authorization: `Bearer ${quiz.token}` },
+        body: new Uint8Array(await png(w, h)),
+      });
+      pictures = ((await res.json()) as { pictures: typeof pictures }).pictures;
+    }
+    const game = (await (await json("POST", `/api/quizzes/${quiz.id}/games`, {}, quiz.token)).json()) as { id: string };
+    return { quiz, question, pictures, gameId: game.id };
+  }
+
+  it("shows the Game's own copies of the Pictures, with the Quiz's sizes and seeds, from question to revealed", async () => {
+    const { quiz, pictures, gameId } = await gameWithPictures();
+    for (const phase of ["question", "closed", "revealed"]) {
+      const shown = ((await (await advance(gameId, quiz.token)).json()) as any).question.pictures as typeof pictures;
+      expect(shown.map(({ width, height, seed }) => ({ width, height, seed })), phase).toEqual(
+        pictures.map(({ width, height, seed }) => ({ width, height, seed })),
+      );
+      for (const [i, p] of shown.entries()) {
+        expect(p.url).not.toBe(pictures[i].url);
+        expect((await app.request(p.url)).status).toBe(200);
+      }
+    }
+  });
+
+  it("keeps showing a Picture the Host removes from the Quiz after the Game started", async () => {
+    const { quiz, question, pictures, gameId } = await gameWithPictures();
+    await json("DELETE", `/api/quizzes/${quiz.id}/questions/${question.id}/pictures/${pictures[0].id}`, undefined, quiz.token);
+    const shown = ((await (await advance(gameId, quiz.token)).json()) as any).question.pictures as typeof pictures;
+    expect(shown).toHaveLength(2);
+    expect((await app.request(shown[0].url)).status).toBe(200);
+  });
+
+  it("shows no Pictures for an Ad Hoc Question", async () => {
+    const { gameId, host } = await setup(1, 1);
+    await toPhase(gameId, host, ["question", "closed", "revealed", "leaderboard"]);
+    const adHoc = (await (await advance(gameId, host, { to: "adhoc" })).json()) as any;
+    expect(adHoc.adHoc).not.toBeNull();
+    expect(adHoc.question.pictures).toEqual([]);
   });
 });
 

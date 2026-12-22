@@ -9,7 +9,7 @@ import { addQuestion } from "./helpers/host.ts";
 const image = (color: string) =>
   sharp({ create: { width: 2400, height: 1600, channels: 3, background: color } }).png().toBuffer();
 
-test("a Quiz with two image Questions survives a restart of the app", async ({ page, browser }) => {
+test("a Quiz with two Questions with Pictures survives a restart of the app", async ({ page, browser }) => {
   const dataDir = mkdtempSync(join(tmpdir(), "birthday-quiz-e2e-"));
   const app = await AppProcess.create(dataDir);
   await app.start();
@@ -26,12 +26,11 @@ test("a Quiz with two image Questions survives a restart of the app", async ({ p
     const cards = page.locator("article.question");
     await expect(cards).toHaveCount(2);
     for (const [i, color] of ["#c82864", "#2864c8"].entries()) {
-      await cards.nth(i).getByLabel("Background image").setInputFiles({
-        name: `background-${i}.png`,
-        mimeType: "image/png",
-        buffer: await image(color),
-      });
-      await expect(cards.nth(i).getByRole("img")).toBeVisible();
+      await cards.nth(i).getByRole("button", { name: "Edit" }).click();
+      await page.getByLabel("Add Pictures").setInputFiles({ name: `picture-${i}.png`, mimeType: "image/png", buffer: await image(color) });
+      await expect(page.getByRole("img", { name: "Picture 1 of this Question" })).toBeVisible();
+      await page.getByRole("button", { name: "Save Question" }).click();
+      await expect(cards.nth(i).getByRole("img", { name: "Picture 1 of this Question" })).toBeVisible();
     }
 
     // Reorder: the second Question moves to the top.
@@ -62,8 +61,8 @@ test("a Quiz with two image Questions survives a restart of the app", async ({ p
     for (const i of [0, 1]) {
       const img = restored.nth(i).getByRole("img");
       await expect(img).toBeVisible();
-      // The picture really loaded from the database, resized to fit Full HD.
-      await expect.poll(() => img.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight])).toEqual([1620, 1080]);
+      // The Picture really loaded from the database, resized to 1280 px on the longest edge.
+      await expect.poll(() => img.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight])).toEqual([1280, 853]);
     }
     await fresh.close();
   } finally {

@@ -74,6 +74,9 @@
   --presenter-tile: #232842;
   --presenter-tile-edge: #3a4166;
   --qr-surface: #ffffff;
+  /* Pictures on the Presenter Screen are prints: white border, soft shadow (the one soft effect there: it only frames). */
+  --print-surface: #ffffff;
+  --print-shadow: 0 0.4cqw 1.4cqw rgb(0 0 0 / 0.45);
 }
 
 [data-theme="dark"] {

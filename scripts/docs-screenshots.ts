@@ -25,7 +25,7 @@ interface Demo {
   title: string;
   locale: string;
   aliases: { name: string; icon: string }[];
-  questions: { text: string; options: string[]; correctIndex: number; kind?: "true_false"; image?: boolean }[];
+  questions: { text: string; options: string[]; correctIndex: number; kind?: "true_false"; pictures?: boolean }[];
   /** Which option each of the 5 Players picks, per Question. */
   picks: number[][];
   labels: { createQuiz: string; addQuestion: string; startGame: string; join: string; next: string[]; finish: string; leaderboard: string };
@@ -42,7 +42,7 @@ const DEMOS: Record<Language, Demo> = {
       { name: "Pizza Wizard", icon: "🧙" },
     ],
     questions: [
-      { text: "Which city did Mia move to in 2019?", options: ["Lisbon", "Berlin", "Vienna", "Rome"], correctIndex: 0, image: true },
+      { text: "Which city did Mia move to in 2019?", options: ["Lisbon", "Berlin", "Vienna", "Rome"], correctIndex: 0, pictures: true },
       { text: "What is Mia's favourite ice cream flavour?", options: ["Vanilla", "Pistachio", "Mango"], correctIndex: 1 },
       { text: "Mia has never missed a train.", options: ["True", "False"], correctIndex: 1, kind: "true_false" },
     ],
@@ -62,7 +62,7 @@ const DEMOS: Record<Language, Demo> = {
       { name: "Pizza-Zauberer", icon: "🧙" },
     ],
     questions: [
-      { text: "In welche Stadt ist Lena 2019 gezogen?", options: ["Lissabon", "Berlin", "Wien", "Rom"], correctIndex: 0, image: true },
+      { text: "In welche Stadt ist Lena 2019 gezogen?", options: ["Lissabon", "Berlin", "Wien", "Rom"], correctIndex: 0, pictures: true },
       { text: "Was ist Lenas Lieblingseissorte?", options: ["Vanille", "Pistazie", "Mango"], correctIndex: 1 },
       { text: "Lena hat noch nie einen Zug verpasst.", options: ["Wahr", "Falsch"], correctIndex: 1, kind: "true_false" },
     ],
@@ -74,20 +74,22 @@ const DEMOS: Record<Language, Demo> = {
   },
 };
 
-/** A calm gradient as a Question's background image: no photo, so nothing real is shown. */
-async function backgroundImage(): Promise<Buffer> {
-  const width = 640;
-  const height = 360;
+/** A calm gradient as a stand-in Picture: no photo, so nothing real is shown. `tint` shifts its colours. */
+async function demoPicture(width: number, height: number, tint: number): Promise<Buffer> {
   const raw = Buffer.alloc(width * height * 3);
+  const byte = (v: number) => Math.min(255, Math.max(0, Math.round(v)));
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const i = (y * width + x) * 3;
-      raw[i] = 80 + Math.round((x / width) * 120);
-      raw[i + 1] = 120 + Math.round((y / height) * 80);
-      raw[i + 2] = 220 - Math.round((x / width) * 90);
+      raw[i] = byte(80 + (x / width) * 120 + tint);
+      raw[i + 1] = byte(120 + (y / height) * 80 - tint / 2);
+      raw[i + 2] = byte(220 - (x / width) * 90 - tint);
     }
   return sharp(raw, { raw: { width, height, channels: 3 } }).png().toBuffer();
 }
+
+/** Three Pictures for the first Question: landscape, portrait and square, as a Host might pick them. */
+const DEMO_PICTURES: [number, number, number][] = [[640, 427, 0], [400, 560, 40], [480, 480, -40]];
 
 async function api(app: AppProcess, method: string, path: string, token: string | undefined, body?: unknown): Promise<any> {
   const res = await fetch(`${app.url}${path}`, {
@@ -132,12 +134,13 @@ async function generate(browser: Browser, language: Language): Promise<void> {
     const token = (await page.evaluate((id) => localStorage.getItem(`host-token:${id}`), quizId))!;
 
     // The Host's Questions, Aliases and settings, stored through the API (the screens above and below show them).
-    const image = await backgroundImage();
+    const pictures = await Promise.all(DEMO_PICTURES.map(([w, h, tint]) => demoPicture(w, h, tint)));
     for (const q of demo.questions) {
       const created = await api(app, "POST", `/api/quizzes/${quizId}/questions`, token, {
         kind: q.kind, text: q.text, options: q.options, correctIndex: q.correctIndex, timeLimitSeconds: 20,
       });
-      if (q.image) await api(app, "PUT", `/api/quizzes/${quizId}/questions/${created.id}/image`, token, image);
+      if (q.pictures)
+        for (const picture of pictures) await api(app, "POST", `/api/quizzes/${quizId}/questions/${created.id}/pictures`, token, picture);
     }
     await api(app, "PUT", `/api/quizzes/${quizId}/aliases`, token, { aliases: demo.aliases });
     await api(app, "PATCH", `/api/quizzes/${quizId}`, token, { adHocCount: 2, expectedPlayers: 5 });
@@ -145,16 +148,18 @@ async function generate(browser: Browser, language: Language): Promise<void> {
     // 2. Quiz editor, Question form, Alias editor.
     await page.goto(`${app.url}/host/${quizId}`);
     await page.getByRole("list").first().waitFor();
-    await page.locator(".thumb").waitFor();
+    await page.locator(".thumb").first().waitFor();
     await page.setViewportSize({ width: DESKTOP.width, height: 450 }); // ends below the Ad Hoc settings
     await shot(page, "quiz-editor");
     await page.setViewportSize(DESKTOP);
-    await page.getByRole("button", { name: demo.labels.addQuestion }).click();
-    const form = page.locator("section", { has: page.locator("h3") });
-    await form.locator("textarea, input").first().fill(demo.questions[1].text);
-    await form.getByRole("textbox").nth(1).fill(demo.questions[1].options[0]);
-    await form.getByRole("textbox").nth(2).fill(demo.questions[1].options[1]);
+    // The form of the first Question: its Pictures and the preview of the Presenter Screen.
+    await page.getByRole("button", { name: /^(Edit|Bearbeiten)$/ }).first().click();
+    const form = page.locator("ol.questions form");
+    await form.locator(".slide .print").nth(DEMO_PICTURES.length - 1).waitFor();
+    await page.waitForFunction(() => [...document.querySelectorAll("img")].every((img) => img.complete));
+    await page.setViewportSize({ width: DESKTOP.width, height: 1600 });
     await shot(form, "question-form");
+    await page.setViewportSize(DESKTOP);
     await page.getByRole("button", { name: /^(Cancel|Abbrechen)$/ }).click();
     await shot(page.locator("section", { has: page.locator('[data-testid="alias-count"]') }), "alias-editor");
 
@@ -188,9 +193,8 @@ async function generate(browser: Browser, language: Language): Promise<void> {
     await phoneShot(phones[0], "player-answer", 560);
     for (const [i, phone] of phones.entries()) await phone.getByRole("button", { name: demo.questions[0].options[demo.picks[i][0]], exact: true }).click();
     await page.getByTestId("answered-count").getByText(/5/).waitFor();
-    await page.setViewportSize({ width: PRESENTER.width, height: 900 }); // tall enough for the picture and all options
+    await page.waitForFunction(() => [...document.querySelectorAll(".print")].every((img) => (img as HTMLImageElement).complete));
     await shot(page, "presenter-question");
-    await page.setViewportSize(PRESENTER);
     await click(closeAnswers);
     await click(reveal);
     await phones[0].getByTestId("result").waitFor();

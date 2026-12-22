@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import { api, type QuestionData } from "../../api.ts";
 import { useT } from "../../i18n.tsx";
-import { QuestionForm } from "./QuestionForm.tsx";
+import { PictureThumbs, QuestionForm } from "./QuestionForm.tsx";
 
 interface Props {
   question: QuestionData;
@@ -13,21 +13,33 @@ interface Props {
   onMove: (by: -1 | 1) => void;
   onChange: (question: QuestionData) => void;
   onDelete: () => void;
+  /** The Question's place in the Quiz, for the preview. */
+  position: number;
+  count: number;
 }
 
-export function QuestionCard({ question, quizId, run, canMoveUp, canMoveDown, onMove, onChange, onDelete }: Props) {
+export function QuestionCard({ question, quizId, run, canMoveUp, canMoveDown, onMove, onChange, onDelete, position, count }: Props) {
   const t = useT();
   const [editing, setEditing] = useState(false);
-
-  async function upload(file: File) {
-    const updated = await run((t) => api.uploadImage(quizId, t, question.id, file));
-    if (updated) onChange(updated);
-  }
 
   if (editing)
     return (
       <QuestionForm
         initial={question}
+        position={position}
+        count={count}
+        pictures={{
+          pictures: question.pictures,
+          onAdd: async (file) => {
+            const updated = await run((t) => api.addPicture(quizId, t, question.id, file));
+            if (updated) onChange(updated);
+            return !!updated;
+          },
+          onRemove: async (pictureId) => {
+            const ok = await run((t) => api.removePicture(quizId, t, question.id, pictureId).then(() => true));
+            if (ok) onChange({ ...question, pictures: question.pictures.filter((p) => p.id !== pictureId) });
+          },
+        }}
         submitLabel={t.saveQuestion}
         onCancel={() => setEditing(false)}
         onSubmit={async (input) => {
@@ -42,7 +54,7 @@ export function QuestionCard({ question, quizId, run, canMoveUp, canMoveDown, on
 
   return (
     <article class="question">
-      {question.imageUrl && <img src={question.imageUrl} alt={t.backgroundOfQuestion} class="thumb" />}
+      <PictureThumbs pictures={question.pictures} />
       <h3>{question.text}</h3>
       <ul>
         {question.options.map((o, i) => (
@@ -53,28 +65,6 @@ export function QuestionCard({ question, quizId, run, canMoveUp, canMoveDown, on
         ))}
       </ul>
       <p>{t.timeLimit(question.timeLimitSeconds)}</p>
-      <label>
-        {t.backgroundImage}
-        <input
-          type="file"
-          accept="image/*"
-          onChange={(e) => {
-            const file = e.currentTarget.files?.[0];
-            if (file) void upload(file);
-            e.currentTarget.value = "";
-          }}
-        />
-      </label>
-      {question.imageUrl && (
-        <button
-          onClick={async () => {
-            const ok = await run((t) => api.deleteImage(quizId, t, question.id).then(() => true));
-            if (ok) onChange({ ...question, imageUrl: null });
-          }}
-        >
-          {t.removeImage}
-        </button>
-      )}
       <div class="actions">
         <button onClick={() => setEditing(true)}>{t.edit}</button>
         <button disabled={!canMoveUp} onClick={() => onMove(-1)} aria-label={t.moveUp}>

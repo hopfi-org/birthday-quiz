@@ -1,5 +1,14 @@
 import { activeLanguage, messagesFor, type Language } from "./i18n.tsx";
 
+/** A Picture of a Question; `width`, `height` and `seed` decide its place in the photo-book layout. */
+export interface PictureData {
+  id: string;
+  url: string;
+  width: number;
+  height: number;
+  seed: number;
+}
+
 export interface QuestionData {
   id: number;
   kind: "multiple_choice" | "true_false";
@@ -7,8 +16,11 @@ export interface QuestionData {
   options: string[];
   correctIndex: number;
   timeLimitSeconds: number;
-  imageUrl: string | null;
+  pictures: PictureData[];
 }
+
+/** What the Question form sends; Pictures are added and removed on their own. */
+export type QuestionInput = Omit<QuestionData, "id" | "pictures">;
 
 export interface AliasData {
   name: string;
@@ -68,7 +80,7 @@ export interface PlayState {
   question: {
     text: string;
     options: string[];
-    imageUrl: string | null;
+    pictures: PictureData[];
     timeLimitSeconds: number;
     openedAt: number;
     correctIndex?: number;
@@ -159,20 +171,21 @@ export const api = {
     request<QuizSummary>("PATCH", `/api/quizzes/${id}`, { token, body: json({ expectedPlayers }) }),
   setAliases: (id: string, token: string, aliases: AliasData[]) =>
     request<AliasData[]>("PUT", `/api/quizzes/${id}/aliases`, { token, body: json({ aliases }) }),
-  addQuestion: (id: string, token: string, question: Omit<QuestionData, "id" | "imageUrl">) =>
+  addQuestion: (id: string, token: string, question: QuestionInput) =>
     request<QuestionData>("POST", `/api/quizzes/${id}/questions`, { token, body: json(question) }),
-  updateQuestion: (id: string, token: string, questionId: number, question: Omit<QuestionData, "id" | "imageUrl">) =>
+  updateQuestion: (id: string, token: string, questionId: number, question: QuestionInput) =>
     request<QuestionData>("PUT", `/api/quizzes/${id}/questions/${questionId}`, { token, body: json(question) }),
   deleteQuestion: (id: string, token: string, questionId: number) =>
     request<void>("DELETE", `/api/quizzes/${id}/questions/${questionId}`, { token }),
   reorder: (id: string, token: string, order: number[]) =>
     request<QuestionData[]>("PUT", `/api/quizzes/${id}/questions/order`, { token, body: json({ order }) }),
-  uploadImage: (id: string, token: string, questionId: number, file: File) =>
-    request<QuestionData>("PUT", `/api/quizzes/${id}/questions/${questionId}/image`, {
+  /** `seed`: the layout seed a preview already used (new Questions); otherwise the server picks one. */
+  addPicture: (id: string, token: string, questionId: number, file: File, seed?: number) =>
+    request<QuestionData>("POST", `/api/quizzes/${id}/questions/${questionId}/pictures${seed === undefined ? "" : `?seed=${seed}`}`, {
       token,
       body: file,
       type: file.type || "application/octet-stream",
     }),
-  deleteImage: (id: string, token: string, questionId: number) =>
-    request<void>("DELETE", `/api/quizzes/${id}/questions/${questionId}/image`, { token }),
+  removePicture: (id: string, token: string, questionId: number, pictureId: string) =>
+    request<void>("DELETE", `/api/quizzes/${id}/questions/${questionId}/pictures/${encodeURIComponent(pictureId)}`, { token }),
 };

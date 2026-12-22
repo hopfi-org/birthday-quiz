@@ -89,7 +89,7 @@ describe("multiple-choice Questions", () => {
     const { id, token } = await createQuiz();
     const { res, question } = await addQuestion(id, token);
     expect(res.status).toBe(201);
-    expect(question).toMatchObject({ ...validQuestion, timeLimitSeconds: 20, imageUrl: null });
+    expect(question).toMatchObject({ ...validQuestion, timeLimitSeconds: 20, pictures: [] });
     expect((await readQuiz(id, token)).questions).toEqual([question]);
   });
 
@@ -143,8 +143,8 @@ describe("multiple-choice Questions", () => {
       json("PUT", `${base}/${question.id}`, validQuestion),
       json("DELETE", `${base}/${question.id}`),
       json("PUT", `${base}/order`, { order: [question.id] }),
-      app.request(`${base}/${question.id}/image`, { method: "PUT", body: "x" }),
-      json("DELETE", `${base}/${question.id}/image`),
+      app.request(`${base}/${question.id}/pictures`, { method: "POST", body: "x" }),
+      json("DELETE", `${base}/${question.id}/pictures/abc`),
     ];
     for (const res of await Promise.all(attempts)) expect(res.status).toBe(401);
     expect((await readQuiz(id, token)).questions).toEqual([question]);
@@ -251,10 +251,10 @@ describe("reordering Questions", () => {
   });
 });
 
-describe("background images", () => {
+describe("Pictures", () => {
   const upload = (id: string, questionId: number, token: string, body: BodyInit, type = "image/png") =>
-    app.request(`/api/quizzes/${id}/questions/${questionId}/image`, {
-      method: "PUT",
+    app.request(`/api/quizzes/${id}/questions/${questionId}/pictures`, {
+      method: "POST",
       headers: { "content-type": type, authorization: `Bearer ${token}` },
       body,
     });
@@ -264,52 +264,100 @@ describe("background images", () => {
       .png()
       .toBuffer();
 
-  async function questionWithImage(width = 4000, height = 3000) {
+  async function questionWithPicture(width = 4000, height = 3000) {
     const { id, token } = await createQuiz();
     const { question } = await addQuestion(id, token);
     const res = await upload(id, question.id, token, new Uint8Array(await png(width, height)));
     return { id, token, question, res, updated: (await res.json()) as Record<string, any> };
   }
 
-  it("stores a resized copy and serves it from the Question's imageUrl", async () => {
-    const { res, updated } = await questionWithImage();
-    expect(res.status).toBe(200);
-    expect(updated.imageUrl).toMatch(/^\/api\/images\/\w+$/);
+  it("stores a copy resized to 1280 px on the longest edge and serves it from the Picture's url", async () => {
+    const { res, updated } = await questionWithPicture(3000, 4000);
+    expect(res.status).toBe(201);
+    expect(updated.pictures).toEqual([
+      { id: expect.stringMatching(/^\w+$/), url: expect.stringMatching(/^\/api\/pictures\/\w+$/), width: 960, height: 1280, seed: expect.any(Number) },
+    ]);
 
-    const image = await app.request(updated.imageUrl);
-    expect(image.status).toBe(200);
-    expect(image.headers.get("content-type")).toBe("image/jpeg");
-    const meta = await sharp(Buffer.from(await image.arrayBuffer())).metadata();
-    expect(meta.format).toBe("jpeg");
-    expect(meta.width).toBe(1440);
-    expect(meta.height).toBe(1080);
+    const picture = await app.request(updated.pictures[0].url);
+    expect(picture.status).toBe(200);
+    expect(picture.headers.get("content-type")).toBe("image/jpeg");
+    const meta = await sharp(Buffer.from(await picture.arrayBuffer())).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(["jpeg", 960, 1280]);
   });
 
-  it("does not enlarge small images", async () => {
-    const { updated } = await questionWithImage(400, 300);
-    const meta = await sharp(Buffer.from(await (await app.request(updated.imageUrl)).arrayBuffer())).metadata();
+  it("does not enlarge small pictures", async () => {
+    const { updated } = await questionWithPicture(400, 300);
+    expect(updated.pictures[0]).toMatchObject({ width: 400, height: 300 });
+    const meta = await sharp(Buffer.from(await (await app.request(updated.pictures[0].url)).arrayBuffer())).metadata();
     expect([meta.width, meta.height]).toEqual([400, 300]);
   });
 
-  it("shows the image on the Question in the Quiz", async () => {
-    const { id, token, updated } = await questionWithImage();
-    expect((await readQuiz(id, token)).questions[0].imageUrl).toBe(updated.imageUrl);
+  it("keeps up to 4 Pictures in upload order and refuses a 5th with a message in the Quiz's Language", async () => {
+    const { id, token } = await createQuiz();
+    const { question } = await addQuestion(id, token);
+    const sizes = [[400, 300], [300, 400], [500, 500], [640, 360]];
+    for (const [w, h] of sizes) expect((await upload(id, question.id, token, new Uint8Array(await png(w, h)))).status).toBe(201);
+    const pictures = (await readQuiz(id, token)).questions[0].pictures as { width: number; height: number }[];
+    expect(pictures.map((p) => [p.width, p.height])).toEqual(sizes);
+
+    const fifth = await upload(id, question.id, token, new Uint8Array(await png(100, 100)));
+    expect(fifth.status).toBe(400);
+    expect(await fifth.json()).toEqual({ error: "A Question can have at most 4 Pictures" });
+    await json("PATCH", `/api/quizzes/${id}`, { language: "de" }, token);
+    const german = await upload(id, question.id, token, new Uint8Array(await png(100, 100)));
+    expect(await german.json()).toEqual({ error: "Eine Frage kann höchstens 4 Bilder haben" });
+    expect((await readQuiz(id, token)).questions[0].pictures).toHaveLength(4);
   });
 
-  it("replacing the image gives a new imageUrl and the old one stops working", async () => {
-    const { id, token, question, updated } = await questionWithImage(800, 600);
-    const second = await upload(id, question.id, token, new Uint8Array(await png(300, 300)));
-    const { imageUrl } = (await second.json()) as { imageUrl: string };
-    expect(imageUrl).not.toBe(updated.imageUrl);
-    expect((await app.request(updated.imageUrl)).status).toBe(404);
-    expect((await app.request(imageUrl)).status).toBe(200);
+  it("removes one Picture and keeps the others", async () => {
+    const { id, token, question, updated } = await questionWithPicture(800, 600);
+    const second = (await (await upload(id, question.id, token, new Uint8Array(await png(300, 400)))).json()) as Record<string, any>;
+    const [first, kept] = second.pictures;
+    expect(first).toEqual(updated.pictures[0]);
+    const res = await json("DELETE", `/api/quizzes/${id}/questions/${question.id}/pictures/${first.id}`, undefined, token);
+    expect(res.status).toBe(204);
+    expect((await readQuiz(id, token)).questions[0].pictures).toEqual([kept]);
+    expect((await app.request(first.url)).status).toBe(404);
+    expect((await app.request(kept.url)).status).toBe(200);
   });
 
-  it("removes the image", async () => {
-    const { id, token, question, updated } = await questionWithImage(800, 600);
-    expect((await json("DELETE", `/api/quizzes/${id}/questions/${question.id}/image`, undefined, token)).status).toBe(204);
-    expect((await readQuiz(id, token)).questions[0].imageUrl).toBeNull();
-    expect((await app.request(updated.imageUrl)).status).toBe(404);
+  it("does not remove a Picture through another Question or Quiz", async () => {
+    const { id, token, question, updated } = await questionWithPicture(800, 600);
+    const { question: other } = await addQuestion(id, token);
+    const pictureId = updated.pictures[0].id;
+    expect((await json("DELETE", `/api/quizzes/${id}/questions/${other.id}/pictures/${pictureId}`, undefined, token)).status).toBe(404);
+    const stranger = await createQuiz();
+    const { question: theirs } = await addQuestion(stranger.id, stranger.token);
+    expect(
+      (await json("DELETE", `/api/quizzes/${stranger.id}/questions/${theirs.id}/pictures/${pictureId}`, undefined, stranger.token)).status,
+    ).toBe(404);
+    expect((await readQuiz(id, token)).questions.find((q) => q.id === question.id)!.pictures).toHaveLength(1);
+  });
+
+  it("keeps a layout seed given with the upload, so a preview made before saving stays true", async () => {
+    const { id, token } = await createQuiz();
+    const { question } = await addQuestion(id, token);
+    const res = await app.request(`/api/quizzes/${id}/questions/${question.id}/pictures?seed=123456`, {
+      method: "POST",
+      headers: { "content-type": "image/png", authorization: `Bearer ${token}` },
+      body: new Uint8Array(await png(400, 300)),
+    });
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as Record<string, any>).pictures[0].seed).toBe(123456);
+  });
+
+  it("refuses a layout seed that is not a whole number from 0 to 2^31 - 1", async () => {
+    const { id, token } = await createQuiz();
+    const { question } = await addQuestion(id, token);
+    for (const seed of ["-1", "2147483648", "1.5", "abc", ""]) {
+      const res = await app.request(`/api/quizzes/${id}/questions/${question.id}/pictures?seed=${seed}`, {
+        method: "POST",
+        headers: { "content-type": "image/png", authorization: `Bearer ${token}` },
+        body: new Uint8Array(await png(40, 30)),
+      });
+      expect(res.status, seed).toBe(400);
+    }
+    expect((await readQuiz(id, token)).questions[0].pictures).toEqual([]);
   });
 
   it("rejects files that are not images", async () => {
@@ -317,7 +365,7 @@ describe("background images", () => {
     const { question } = await addQuestion(id, token);
     const res = await upload(id, question.id, token, "definitely not an image");
     expect(res.status).toBe(400);
-    expect((await readQuiz(id, token)).questions[0].imageUrl).toBeNull();
+    expect((await readQuiz(id, token)).questions[0].pictures).toEqual([]);
   });
 
   it("caps the upload size", async () => {
@@ -327,15 +375,15 @@ describe("background images", () => {
     expect(res.status).toBe(413);
   });
 
-  it("deleting a Question removes its image", async () => {
-    const { id, token, question, updated } = await questionWithImage(800, 600);
+  it("deleting a Question removes its Pictures", async () => {
+    const { id, token, question, updated } = await questionWithPicture(800, 600);
     await json("DELETE", `/api/quizzes/${id}/questions/${question.id}`, undefined, token);
-    expect((await app.request(updated.imageUrl)).status).toBe(404);
+    expect((await app.request(updated.pictures[0].url)).status).toBe(404);
   });
 });
 
 describe("persistence", () => {
-  it("keeps Quizzes, Questions, images and the Host password across a restart", async () => {
+  it("keeps Quizzes, Questions, Pictures and the Host password across a restart", async () => {
     const dir = mkdtempSync(join(tmpdir(), "quiz-"));
     const start = () => {
       const db = openDatabase(join(dir, "quiz.db"));
@@ -347,20 +395,20 @@ describe("persistence", () => {
       const { id, token } = await createQuiz("Persistent", "cake");
       const { question } = await addQuestion(id, token);
       const image = await sharp({ create: { width: 64, height: 64, channels: 3, background: "#369" } }).png().toBuffer();
-      const put = await app.request(`/api/quizzes/${id}/questions/${question.id}/image`, {
-        method: "PUT",
+      const put = await app.request(`/api/quizzes/${id}/questions/${question.id}/pictures`, {
+        method: "POST",
         headers: { "content-type": "image/png", authorization: `Bearer ${token}` },
         body: new Uint8Array(image),
       });
-      const { imageUrl } = (await put.json()) as { imageUrl: string };
+      const { pictures } = (await put.json()) as { pictures: { url: string }[] };
       first.close();
 
       start();
       expect(await (await json("GET", "/api/quizzes")).json()).toEqual([{ id, title: "Persistent" }]);
       const login = await json("POST", `/api/quizzes/${id}/login`, { password: "cake" });
       const reopened = await readQuiz(id, ((await login.json()) as { token: string }).token);
-      expect(reopened.questions).toEqual([{ ...question, imageUrl }]);
-      expect((await app.request(imageUrl)).status).toBe(200);
+      expect(reopened.questions).toEqual([{ ...question, pictures }]);
+      expect((await app.request(pictures[0].url)).status).toBe(200);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -410,8 +458,8 @@ describe("hardening", () => {
     const { id, token } = await createQuiz();
     const { question } = await addQuestion(id, token);
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>';
-    const res = await app.request(`/api/quizzes/${id}/questions/${question.id}/image`, {
-      method: "PUT",
+    const res = await app.request(`/api/quizzes/${id}/questions/${question.id}/pictures`, {
+      method: "POST",
       headers: { "content-type": "image/svg+xml", authorization: `Bearer ${token}` },
       body: svg,
     });
