@@ -208,13 +208,12 @@ async function generate(browser: Browser, language: Language): Promise<void> {
     await shot(page, "presenter-question");
     await click(closeAnswers);
     await click(reveal);
-    await phones[0].getByTestId("result").waitFor();
-    await phoneShot(phones[0], "player-result", 300);
     await click(showBoard);
-    await page.getByRole("list", { name: demo.labels.leaderboard }).waitFor();
-    await shot(page, "presenter-leaderboard");
+    const board = page.locator('.leaderboard[data-stage="done"]');
+    await board.waitFor();
 
-    // 5. The remaining Questions, then the winner screen.
+    // 5. The remaining Questions, then the winner screen. After Question 2 the Leaderboard has Movement and callouts:
+    // the fourth Player climbs (the clock is fixed, so every right answer is worth 1000).
     for (const q of [1, 2]) {
       await click(nextQuestion);
       await phones[0].locator(".answer-buttons").waitFor();
@@ -222,8 +221,13 @@ async function generate(browser: Browser, language: Language): Promise<void> {
       await page.getByTestId("answered-count").getByText(/5/).waitFor();
       await click(closeAnswers);
       await click(reveal);
+      if (q === 1) {
+        await phones[3].getByTestId("movement").waitFor();
+        await phoneShot(phones[3], "player-result", 300);
+      }
       await click(showBoard);
-      await page.getByRole("list", { name: demo.labels.leaderboard }).waitFor();
+      await board.waitFor();
+      if (q === 1) await shot(page, "presenter-leaderboard");
     }
     await click(demo.labels.finish);
     await page.getByTestId("winner").first().waitFor();

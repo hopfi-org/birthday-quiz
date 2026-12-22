@@ -200,6 +200,21 @@ button:disabled {
 }
 
 /* Reduced motion: no animation or transition anywhere in the app. */
+/* Movement (MovementBadge): Leaderboard rows, callouts and the Player's result. */
+.movement {
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.movement-up {
+  color: var(--movement-up);
+}
+
+.movement-down {
+  color: var(--movement-down);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

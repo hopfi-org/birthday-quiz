@@ -70,6 +70,10 @@ export interface LeaderboardRow {
   icon: string;
   isTeam: boolean;
   score: number;
+  /** Rank on the previous Leaderboard; null on the first one. */
+  previousRank: number | null;
+  /** Points gained in the last Question (the most recently revealed one, prepared or Ad Hoc). */
+  gained: number;
 }
 
 export interface PlayState {
@@ -105,7 +109,7 @@ export interface PlayerData {
   /** The Player's answer to the current Question, if given. */
   answer?: { choiceIndex: number } | null;
   /** From the reveal on. */
-  result?: { correct: boolean; points: number; rank: number };
+  result?: { correct: boolean; points: number; rank: number; previousRank: number | null };
 }
 
 export interface LobbyData {
