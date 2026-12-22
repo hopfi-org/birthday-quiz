@@ -1,6 +1,8 @@
-import { useEffect, useState } from "preact/hooks";
-import type { AliasData } from "../../api.ts";
+import { useState } from "preact/hooks";
+import { api, type AliasData } from "../../api.ts";
 import { useT } from "../../i18n.tsx";
+import { SaveStatus, useAutosave } from "./autosave.tsx";
+import type { Editor } from "./editor.ts";
 
 const ICON_CHOICES = ["🎂", "🍷", "🎈", "🎸", "🦄", "🚀", "👑", "🍕", "🐙", "🎩", "🕺", "🧙"];
 
@@ -9,6 +11,7 @@ interface Props {
   expectedPlayers: number;
   /** Resolves true when the list was saved. */
   onSaveAliases: (aliases: AliasData[]) => Promise<boolean>;
+  /** Saves the number of expected Players; throws when the server refuses it. */
   onSaveExpected: (count: number) => Promise<void>;
 }
 
@@ -18,7 +21,11 @@ export function AliasEditor({ aliases, expectedPlayers, onSaveAliases, onSaveExp
   const [name, setName] = useState("");
   const [icon, setIcon] = useState(ICON_CHOICES[0]);
   const [expected, setExpected] = useState(expectedPlayers);
-  useEffect(() => setExpected(expectedPlayers), [expectedPlayers]);
+  // Only this field changes the number, so it is not synced back from the Quiz (a late sync could undo typing).
+  const [expectedState, commitExpected] = useAutosave();
+  const saveExpected = () => {
+    if (expected !== expectedPlayers && Number.isInteger(expected)) void commitExpected(() => onSaveExpected(expected));
+  };
 
   const [saving, setSaving] = useState(false);
   /** One save at a time: each save replaces the whole list, so overlapping ones would undo each other. */
@@ -34,7 +41,7 @@ export function AliasEditor({ aliases, expectedPlayers, onSaveAliases, onSaveExp
   const missing = expectedPlayers - aliases.length;
 
   return (
-    <section>
+    <>
       <h2>{t.aliases}</h2>
       <p class="hint">{t.aliasesHint}</p>
       <p data-testid="alias-count">
@@ -42,12 +49,7 @@ export function AliasEditor({ aliases, expectedPlayers, onSaveAliases, onSaveExp
         {expectedPlayers > 0 && (missing > 0 ? t.aliasMissing(missing) : t.aliasEnough)}
       </p>
 
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (Number.isInteger(expected)) await onSaveExpected(expected);
-        }}
-      >
+      <div class="field">
         <label>
           {t.expectedPlayers}
           <input
@@ -56,11 +58,13 @@ export function AliasEditor({ aliases, expectedPlayers, onSaveAliases, onSaveExp
             max={200}
             value={expected}
             onInput={(e) => setExpected(Number(e.currentTarget.value))}
+            onBlur={saveExpected}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
             required
           />
         </label>
-        <button type="submit">{t.saveExpected}</button>
-      </form>
+        <SaveStatus state={expectedState} testId="expected-status" />
+      </div>
 
       <ul aria-label={t.aliases} class="aliases">
         {aliases.map((a, i) => (
@@ -101,6 +105,26 @@ export function AliasEditor({ aliases, expectedPlayers, onSaveAliases, onSaveExp
         </span>
         <button type="submit" disabled={saving}>{t.addAlias}</button>
       </form>
-    </section>
+    </>
+  );
+}
+
+/** The Aliases tab and wizard step: the Alias editor working on the loaded Quiz. */
+export function AliasesPanel({ editor }: { editor: Editor }) {
+  const { quiz, quizId, run, attempt, update } = editor;
+  return (
+    <AliasEditor
+      aliases={quiz.aliases}
+      expectedPlayers={quiz.expectedPlayers}
+      onSaveAliases={async (aliases) => {
+        const saved = await run((t) => api.setAliases(quizId, t, aliases));
+        if (saved) update((q) => ({ ...q, aliases: saved }));
+        return !!saved;
+      }}
+      onSaveExpected={async (count) => {
+        await attempt((t) => api.setExpectedPlayers(quizId, t, count));
+        update((q) => ({ ...q, expectedPlayers: count }));
+      }}
+    />
   );
 }

@@ -122,10 +122,24 @@ button[aria-pressed="true"] {
   background: var(--color-bg);
 }
 
-button[type="submit"] {
+button[type="submit"],
+button.primary,
+a.button.primary {
   color: var(--color-on-accent);
   background: var(--color-accent);
   border-color: var(--color-accent);
+}
+
+/* A link that leads somewhere new but looks like a button (New Quiz). */
+a.button {
+  display: inline-block;
+  padding: var(--space-2) var(--space-4);
+  margin: var(--space-1) var(--space-2) var(--space-1) 0;
+  font-weight: var(--font-weight-bold);
+  text-decoration: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-raised-sm);
 }
 
 button:disabled {

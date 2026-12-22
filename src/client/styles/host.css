@@ -80,3 +80,138 @@
 .aliases li button {
   margin-left: auto;
 }
+
+/* Creation wizard: where the Host is, and the way on. */
+.wizard-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.wizard-progress li {
+  counter-increment: step;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+}
+
+.wizard-progress li::before {
+  content: counter(step) " ";
+  font-weight: var(--font-weight-bold);
+}
+
+.wizard-progress li.done {
+  color: var(--color-text);
+}
+
+.wizard-progress li[aria-current="step"] {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  font-weight: var(--font-weight-bold);
+}
+
+.wizard-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+/* Tabs of an existing Quiz, with Start Game always in view above them. */
+.start-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  background: var(--color-bg);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.tabs [role="tab"] {
+  margin: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+.tabs [role="tab"][aria-selected="true"] {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+[data-view="host"] main > .tab-panel {
+  margin-top: 0;
+  border-top-left-radius: 0;
+}
+
+/* A settings field that saves on its own, with its "Saved ✓" note beside it. */
+.field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-3) 0;
+}
+
+.field label {
+  flex: 1 1 16rem;
+}
+
+.save-status {
+  min-width: 7em;
+  padding-bottom: var(--space-2);
+  color: var(--color-success);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.field .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.stepper label {
+  flex: 0 1 22rem;
+}
+
+.stepper input {
+  max-width: 6rem;
+}
+
+.summary dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+}
+
+.summary dt {
+  font-weight: var(--font-weight-bold);
+}
+
+.summary dd {
+  margin: 0;
+}
+
+.warnings {
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-5);
+  color: var(--color-error);
+}

@@ -15,8 +15,9 @@ test("the Help link opens the Host guide in the editor's Language", async ({ pag
 
   // Inside a German Quiz the link points to the German guide, from every screen of the editor.
   await createQuiz(page, "Annas Vierzigster", "kuchen1234");
+  await page.getByRole("tab", { name: "Settings" }).click();
   await page.getByLabel("Language").selectOption("de");
-  await page.getByRole("button", { name: "Save language" }).click();
+  await page.getByRole("tab", { name: "Fragen" }).click();
   await expect(page.getByRole("heading", { name: "Fragen (0)" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Hilfe" })).toHaveAttribute("href", "/help/de");
   const [german] = await Promise.all([page.waitForEvent("popup"), page.getByRole("link", { name: "Hilfe" }).click()]);

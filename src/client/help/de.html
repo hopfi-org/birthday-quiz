@@ -26,17 +26,26 @@
   </ol>
 
   <h2 id="create">Quiz erstellen</h2>
-  <p>Öffne den Host-Editor (<code>/host</code>), gib einen Titel und ein Host-Passwort ein, wähle die <strong>Sprache</strong> und drücke <em>Quiz erstellen</em>.</p>
+  <p>Öffne den Host-Editor (<code>/host</code>) und drücke <em>Neues Quiz</em>. Ein Assistent führt dich durch vier Schritte:</p>
+  <ol>
+    <li><strong>Grundlagen:</strong> ein Titel, die <strong>Sprache</strong> und ein Host-Passwort. <em>Quiz erstellen</em> speichert das Quiz und geht weiter.</li>
+    <li><strong>Fragen:</strong> deine vorbereiteten Fragen und darunter die Anzahl der Ad-hoc-Fragen.</li>
+    <li><strong>Aliase:</strong> deine eigenen lustigen Namen für die Spieler.</li>
+    <li><strong>Prüfen &amp; starten:</strong> ein Überblick über das Quiz mit Hinweisen wie „Noch keine Fragen“. Drücke <em>Spiel jetzt starten</em> oder <em>Fertig, später starten</em>, um zum Quiz-Editor zu gehen.</li>
+  </ol>
+  <p>Die Schritte 2 und 3 kannst du mit <em>Vorerst überspringen</em> auslassen und später im Quiz-Editor ausfüllen. <em>Zurück</em> führt zum vorigen Schritt; die Grundlagen änderst du später unter Einstellungen.</p>
   <ul>
     <li>Die Sprache ist Englisch oder Deutsch. Sie bestimmt, was Spieler und Publikum sehen (Spieleransicht, Präsentationsbildschirm, eingebaute Alias-Namen), und die Sprache des Host-Editors innerhalb des Quiz. Du kannst sie später ändern; ein Spiel behält die Sprache, mit der es gestartet wurde.</li>
     <li>Das Passwort schützt das Quiz. Du brauchst es, um das Quiz zu bearbeiten und den Präsentationsbildschirm zu öffnen. Wähle eines, das du dir merkst: Es gibt keine Zurücksetzung.</li>
     <li>Deine eigenen Texte (Fragetexte, Aliase) werden nie übersetzt.</li>
   </ul>
-  <img src="/help/img/de/quiz-list.png" alt="Der Host-Editor mit dem Formular zum Erstellen eines Quiz" width="1100">
+  <img src="/help/img/de/wizard-basics.png" alt="Schritt 1 des Assistenten: Titel, Sprache und Host-Passwort" width="1100">
+  <img src="/help/img/de/wizard-review.png" alt="Schritt 4 des Assistenten: der Überblick über das Quiz mit Spiel jetzt starten und Fertig, später starten" width="672">
 
   <h2 id="editor">Der Quiz-Editor</h2>
-  <p>Nach dem Erstellen landest du im Editor des Quiz. Oben kannst du das Quiz umbenennen, seine Sprache ändern und die Anzahl der Ad-hoc-Fragen festlegen. Darunter folgen die Aliase, die Schaltfläche <em>Spiel starten</em> und die Liste der Fragen. Mit <em>← Alle Quizze</em> kommst du zurück zur Liste. Wenn du später wiederkommst, fragt der Editor erneut nach dem Passwort.</p>
-  <img src="/help/img/de/quiz-editor.png" alt="Der Quiz-Editor mit Titel, Sprache und Anzahl der Ad-hoc-Fragen" width="1100">
+  <p>Öffnest du ein bestehendes Quiz aus der Liste, zeigt der Editor drei Reiter: <em>Einstellungen</em>, <em>Fragen</em> (dort öffnet er) und <em>Aliase</em>. Die Schaltfläche <em>Spiel starten</em> bleibt auf jedem Reiter darüber sichtbar. Mit <em>← Alle Quizze</em> kommst du zurück zur Liste. Wenn du später wiederkommst, fragt der Editor erneut nach dem Passwort.</p>
+  <p>Unter <em>Einstellungen</em> stehen der Titel und die Sprache sowie derselbe Überblick wie im letzten Schritt des Assistenten. Diese Einstellungen, die Anzahl der Ad-hoc-Fragen und die Anzahl der erwarteten Spieler speichern sich selbst, wenn du das Feld verlässt (die Sprache, sobald du sie wählst): Daneben erscheint ein kleines <em>Gespeichert ✓</em> oder der Grund, warum das Speichern fehlschlug. Fragen und Aliase speicherst du mit ihren eigenen Schaltflächen.</p>
+  <img src="/help/img/de/quiz-editor.png" alt="Der Quiz-Editor: Spiel starten über den Reitern Einstellungen, Fragen und Aliase, mit geöffneten Einstellungen" width="1100">
 
   <h2 id="questions">Fragen</h2>
   <p>Drücke <em>Frage hinzufügen</em> und wähle den Typ:</p>
@@ -51,16 +60,16 @@
   <img src="/help/img/de/question-form.png" alt="Das Formular einer Frage mit drei Bildern und der Vorschau des Präsentationsbildschirms" width="648">
 
   <h2 id="ad-hoc">Ad-hoc-Fragen</h2>
-  <p>Ad-hoc-Fragen sind Wahr/Falsch-Plätze, deren Text nicht im Quiz gespeichert ist: Du liest die Aussage laut vor, zum Beispiel eine, die sich ein Gast gerade ausgedacht hat. Lege unter <em>Ad-hoc-Fragen</em> im Quiz-Editor fest, wie viele du möchtest (0 bis 20).</p>
+  <p>Ad-hoc-Fragen sind Wahr/Falsch-Plätze, deren Text nicht im Quiz gespeichert ist: Du liest die Aussage laut vor, zum Beispiel eine, die sich ein Gast gerade ausgedacht hat. Lege unter <em>Ad-hoc-Fragen</em> unten im Reiter (oder Schritt) Fragen fest, wie viele du möchtest (0 bis 20): als Zahl oder mit − und +.</p>
   <p>Drücke im Spiel nach einer Rangliste auf <em>Ad-hoc-Modus</em>. Die Spieler sehen auf ihren Handys nur <em>Wahr</em> und <em>Falsch</em>. Lies deine Aussage vor, drücke dann <em>Abstimmung schließen</em> und sage der App, ob <em>Wahr ist richtig</em> oder <em>Falsch ist richtig</em>. Mit <em>Nächste Ad-hoc-Frage</em> geht es weiter, mit <em>Zurück zum Quiz</em> mit den vorbereiteten Fragen.</p>
 
   <h2 id="aliases">Aliase</h2>
-  <p>Jeder Spieler bekommt einen lustigen Namen mit Symbol, einen <em>Alias</em>, damit sich niemand anmelden muss und Gäste sich durch Zurufen zu erkennen geben können. Unter <em>Aliase</em> kannst du eigene schreiben (zum Beispiel Insider-Witze über die Gäste) und ein Symbol auswählen. Die Spieler bekommen zuerst deine Aliase; sind sie aufgebraucht, werden zufällige eingebaute Namen verwendet. Kein Alias wird doppelt vergeben.</p>
+  <p>Jeder Spieler bekommt einen lustigen Namen mit Symbol, einen <em>Alias</em>, damit sich niemand anmelden muss und Gäste sich durch Zurufen zu erkennen geben können. Im Reiter (oder Schritt) <em>Aliase</em> kannst du eigene schreiben (zum Beispiel Insider-Witze über die Gäste) und ein Symbol auswählen. Die Spieler bekommen zuerst deine Aliase; sind sie aufgebraucht, werden zufällige eingebaute Namen verwendet. Kein Alias wird doppelt vergeben.</p>
   <p>Trage die Anzahl der <em>Erwarteten Spieler</em> ein: Der Editor zeigt dann, wie viele Aliase noch fehlen, damit es für alle reicht.</p>
-  <img src="/help/img/de/alias-editor.png" alt="Der Alias-Editor mit vier Aliasen und der Anzahl erwarteter Spieler" width="1100">
+  <img src="/help/img/de/alias-editor.png" alt="Der Reiter Aliase mit vier Aliasen und der Anzahl erwarteter Spieler" width="672">
 
   <h2 id="start">Spiel starten</h2>
-  <p>Drücke im Quiz-Editor <em>Spiel starten</em> (du brauchst mindestens eine Frage). Die App öffnet den Präsentationsbildschirm. Zeige ihn per Beamer: Öffne die Seite im Browser des Laptops, der am Beamer hängt, und schalte auf Vollbild.</p>
+  <p>Drücke im Quiz-Editor <em>Spiel starten</em> oder am Ende des Assistenten <em>Spiel jetzt starten</em> (du brauchst mindestens eine Frage). Die App öffnet den Präsentationsbildschirm. Zeige ihn per Beamer: Öffne die Seite im Browser des Laptops, der am Beamer hängt, und schalte auf Vollbild.</p>
   <p>Beim Start eines Spiels wird das <strong>Quiz kopiert</strong>. Spätere Änderungen am Quiz betreffen ein laufendes Spiel nicht. Du kannst dasselbe Quiz beliebig oft spielen.</p>
 
   <h2 id="join">So treten Spieler bei</h2>

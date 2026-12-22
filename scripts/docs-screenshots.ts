@@ -122,15 +122,16 @@ async function generate(browser: Browser, language: Language): Promise<void> {
     // Dates are frozen in every browser page, so the Question countdown always reads its full time limit.
     await page.clock.setFixedTime(new Date("2026-01-01T18:00:00Z"));
 
-    // 1. Quiz list with the create form (driven through the real screen).
-    await page.goto(`${app.url}/host`);
+    // 1. Step 1 of the creation wizard, Basics (driven through the real screen).
+    await page.goto(`${app.url}/host/new`);
     await page.getByRole("textbox").first().fill(demo.title);
     await page.locator('input[type="password"]').fill(PASSWORD);
     await page.locator("select").selectOption(language);
-    await shot(page, "quiz-list");
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await shot(page, "wizard-basics");
     await page.getByRole("button", { name: demo.labels.createQuiz }).click();
-    await page.waitForURL(/\/host\/\w+$/);
-    const quizId = page.url().split("/").pop()!;
+    await page.waitForURL(/\/host\/\w+\?step=questions$/);
+    const quizId = new URL(page.url()).pathname.split("/").pop()!;
     const token = (await page.evaluate((id) => localStorage.getItem(`host-token:${id}`), quizId))!;
 
     // The Host's Questions, Aliases and settings, stored through the API (the screens above and below show them).
@@ -145,14 +146,16 @@ async function generate(browser: Browser, language: Language): Promise<void> {
     await api(app, "PUT", `/api/quizzes/${quizId}/aliases`, token, { aliases: demo.aliases });
     await api(app, "PATCH", `/api/quizzes/${quizId}`, token, { adHocCount: 2, expectedPlayers: 5 });
 
-    // 2. Quiz editor, Question form, Alias editor.
-    await page.goto(`${app.url}/host/${quizId}`);
-    await page.getByRole("list").first().waitFor();
-    await page.locator(".thumb").first().waitFor();
-    await page.setViewportSize({ width: DESKTOP.width, height: 450 }); // ends below the Ad Hoc settings
+    // 2. The wizard's last step, then the tabs of the Quiz editor: Settings, the Question form, Aliases.
+    await page.goto(`${app.url}/host/${quizId}?step=review`);
+    await page.locator(".summary").waitFor();
+    await shot(page.locator(".wizard"), "wizard-review");
+    await page.goto(`${app.url}/host/${quizId}?tab=settings`);
+    await page.locator(".summary").waitFor();
     await shot(page, "quiz-editor");
-    await page.setViewportSize(DESKTOP);
     // The form of the first Question: its Pictures and the preview of the Presenter Screen.
+    await page.goto(`${app.url}/host/${quizId}`);
+    await page.locator(".thumb").first().waitFor();
     await page.getByRole("button", { name: /^(Edit|Bearbeiten)$/ }).first().click();
     const form = page.locator("ol.questions form");
     await form.locator(".slide .print").nth(DEMO_PICTURES.length - 1).waitFor();
@@ -161,7 +164,9 @@ async function generate(browser: Browser, language: Language): Promise<void> {
     await shot(form, "question-form");
     await page.setViewportSize(DESKTOP);
     await page.getByRole("button", { name: /^(Cancel|Abbrechen)$/ }).click();
-    await shot(page.locator("section", { has: page.locator('[data-testid="alias-count"]') }), "alias-editor");
+    await page.goto(`${app.url}/host/${quizId}?tab=aliases`);
+    await page.getByTestId("alias-count").waitFor();
+    await shot(page.locator(".tab-panel"), "alias-editor");
 
     // 3. Start the Game: Presenter Screen with the lobby.
     await page.getByRole("button", { name: demo.labels.startGame }).click();

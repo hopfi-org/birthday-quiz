@@ -15,10 +15,11 @@ test("a Quiz with two Questions with Pictures survives a restart of the app", as
   await app.start();
   try {
     await page.goto(`${app.url}/host`);
+    await page.getByRole("link", { name: "New Quiz" }).click();
     await page.getByLabel("Quiz title").fill("Anna's 40th");
     await page.getByLabel("Host password").fill("cake1234");
     await page.getByRole("button", { name: "Create Quiz" }).click();
-    await expect(page.getByLabel("Quiz title")).toHaveValue("Anna's 40th");
+    await expect(page.getByRole("heading", { name: "Step 2 of 4: Questions" })).toBeVisible();
 
     await addQuestion(page, { text: "Where was Anna born?", options: ["Bonn", "Köln", "Essen"], correct: 1 });
     await addQuestion(page, { text: "How old is Anna today?", options: ["39", "40"], correct: 1, seconds: 30 });

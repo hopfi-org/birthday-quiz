@@ -3,15 +3,17 @@ import { joinUrlOf } from "./helpers/host.ts";
 
 // The default browser (and the phones below) speak English; only the Quiz's Language is German.
 test("a German Quiz runs in German on the Host editor, Presenter Screen and an English phone", async ({ browser, page }) => {
-  // Outside a Quiz the editor follows the browser: English, with a Language choice in the create form.
+  // Outside a Quiz the editor follows the browser: English, with a Language choice in Basics.
   await page.goto("/host");
-  await expect(page.getByRole("heading", { name: "Create a Quiz" })).toBeVisible();
+  await page.getByRole("link", { name: "New Quiz" }).click();
+  await expect(page.getByRole("heading", { name: "Step 1 of 4: Basics" })).toBeVisible();
   await page.getByLabel("Quiz title").fill("Annas Vierzigster");
   await page.getByLabel("Host password").fill("kuchen1234");
   await page.getByLabel("Language").selectOption("de");
   await page.getByRole("button", { name: "Create Quiz" }).click();
 
-  // Inside the Quiz the editor is German.
+  // Inside the Quiz the editor is German, from the wizard's next step on.
+  await expect(page.getByRole("heading", { name: "Schritt 2 von 4: Fragen" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Fragen (0)" })).toBeVisible();
   await page.getByRole("button", { name: "Frage hinzufügen" }).click();
   await page.getByLabel("Fragetext").fill("Wer hat den Kuchen gebacken?");
@@ -20,6 +22,10 @@ test("a German Quiz runs in German on the Host editor, Presenter Screen and an E
   await page.getByLabel("Option 1 ist richtig").check();
   await page.getByRole("button", { name: "Frage hinzufügen", exact: true }).last().click();
   await expect(page.getByRole("heading", { name: "Fragen (1)" })).toBeVisible();
+  await page.getByRole("button", { name: "Weiter" }).click();
+  await page.getByRole("button", { name: "Vorerst überspringen" }).click();
+  await expect(page.getByRole("region", { name: "Überblick" })).toContainText("1 Frage, 0 mit Bildern");
+  await page.getByRole("button", { name: "Fertig, später starten" }).click();
 
   const editorUrl = page.url();
   await page.getByRole("button", { name: "Spiel starten" }).click();
@@ -53,8 +59,10 @@ test("a German Quiz runs in German on the Host editor, Presenter Screen and an E
 
   // Switching the Quiz to English changes the editor at once, and does not touch the finished German Game.
   await page.goto(editorUrl);
+  await page.getByRole("tab", { name: "Einstellungen" }).click();
   await page.getByLabel("Sprache").selectOption("en");
-  await page.getByRole("button", { name: "Sprache speichern" }).click();
+  await expect(page.getByTestId("language-status")).toHaveText("Saved ✓");
+  await page.getByRole("tab", { name: "Questions" }).click();
   await expect(page.getByRole("heading", { name: "Questions (1)" })).toBeVisible();
   await phone.reload();
   await expect(phone.getByRole("heading", { name: "Spiel vorbei" })).toBeVisible();
