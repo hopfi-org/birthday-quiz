@@ -62,6 +62,24 @@ describe("design tokens", () => {
     });
   }
 
+  // The Presenter Screen and the Player View are always dark: their own colours, on the surfaces they are used on.
+  it("keep the Leaderboard's colours readable on the dark screens (contrast at least 4.5:1)", () => {
+    const tokens = themeTokens(readFileSync(TOKENS, "utf8"), "dark");
+    const pairs: [string, string][] = [
+      ...["--medal-gold", "--medal-silver", "--medal-bronze", "--movement-up", "--movement-down", "--color-text-muted"].map(
+        (fg): [string, string] => [fg, "--presenter-tile"],
+      ),
+      ["--color-text", "--presenter-highlight"],
+      ["--movement-up", "--color-bg"],
+      ["--movement-down", "--color-bg"],
+    ];
+    const failing = pairs
+      .map(([fg, bg]) => ({ fg, bg, ratio: contrast(resolve(tokens, fg), resolve(tokens, bg)) }))
+      .filter((p) => p.ratio < 4.5)
+      .map((p) => `${p.fg} on ${p.bg}: ${p.ratio.toFixed(2)}`);
+    expect(failing).toEqual([]);
+  });
+
   it("contrast is computed as WCAG defines it", () => {
     expect(contrast("#000000", "#ffffff")).toBeCloseTo(21, 5);
     expect(contrast("#777777", "#ffffff")).toBeCloseTo(4.48, 2);

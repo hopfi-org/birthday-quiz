@@ -25,6 +25,10 @@ export interface LeaderboardRow {
   icon: string;
   isTeam: boolean;
   score: number;
+  /** Rank on the previous Leaderboard (Score minus `gained`, ties 1, 1, 3); null on the first Leaderboard. */
+  previousRank: number | null;
+  /** Points gained in the last Question: the most recently revealed one, prepared or Ad Hoc. */
+  gained: number;
 }
 
 export interface PlayState {
@@ -56,7 +60,15 @@ export interface PlayState {
 export interface PlayerPlay {
   answer: { choiceIndex: number } | null;
   /** Only from the reveal on. */
-  result?: { correct: boolean; points: number; rank: number };
+  result?: {
+    correct: boolean;
+    points: number;
+    rank: number;
+    previousRank: number | null;
+    /** The correct answer of the Question the result is about (the last revealed one). */
+    correctIndex: number;
+    correctOption: string;
+  };
 }
 
 export type AnswerOutcome = "accepted" | "invalid-choice" | "not-open" | "already-answered";
@@ -207,7 +219,14 @@ export class Play {
     return this.state(gameId);
   }
 
+  /** Adds the Question's points to the Scores and records it as the latest revealed Question. */
   private applyPoints(gameId: string, gameQuestionId: number): void {
+    this.db
+      .prepare(
+        `UPDATE game_questions SET reveal_order = 1 + (SELECT COALESCE(MAX(reveal_order), 0) FROM game_questions WHERE game_id = ?)
+         WHERE id = ?`,
+      )
+      .run(gameId, gameQuestionId);
     this.db
       .prepare(
         `UPDATE players SET score = score + COALESCE(
@@ -277,35 +296,79 @@ export class Play {
     return JSON.parse(question.options);
   }
 
-  /** Players by Score, best first; equal Scores share a rank (1, 1, 3). */
+  /**
+   * Players by Score, best first; equal Scores share a rank (1, 1, 3). The previous ranking is derived from the saved
+   * answers, never stored (ADR-0001): each Score minus the points of the last Question, ranked the same way.
+   */
   leaderboard(gameId: string): LeaderboardRow[] {
+    return this.standings(gameId).map(({ id: _, ...row }) => row);
+  }
+
+  private standings(gameId: string): (LeaderboardRow & { id: number })[] {
+    const game = this.game(gameId);
+    const last = this.lastRevealed(gameId) ?? this.current(gameId, game);
     const rows = this.db
-      .prepare("SELECT alias_name, alias_icon, is_team, score FROM players WHERE game_id = ? ORDER BY score DESC, id")
-      .all(gameId) as { alias_name: string; alias_icon: string; is_team: number; score: number }[];
-    return rows.map((r) => ({
-      rank: 1 + rows.filter((o) => o.score > r.score).length,
+      .prepare(
+        `SELECT p.id, p.alias_name, p.alias_icon, p.is_team, p.score, COALESCE(a.points, 0) AS gained
+         FROM players p LEFT JOIN answers a ON a.player_id = p.id AND a.game_question_id = ?
+         WHERE p.game_id = ? ORDER BY p.score DESC, p.id`,
+      )
+      .all(last?.id ?? -1, gameId) as { id: number; alias_name: string; alias_icon: string; is_team: number; score: number; gained: number }[];
+    // Only one Question revealed so far (finishing leaves position at the last Question): nothing to compare with.
+    const firstLeaderboard = game.position + game.adhoc_used <= 1;
+    const rankAmong = (scores: number[], score: number) => 1 + scores.filter((s) => s > score).length;
+    const scores = rows.map((r) => r.score);
+    const previousScores = rows.map((r) => r.score - r.gained);
+    return rows.map((r, i) => ({
+      id: r.id,
+      rank: rankAmong(scores, r.score),
       alias: r.alias_name,
       icon: r.alias_icon,
       isTeam: r.is_team === 1,
       score: r.score,
+      previousRank: firstLeaderboard ? null : rankAmong(previousScores, previousScores[i]),
+      gained: r.gained,
     }));
   }
 
-  /** What one Player did on the current Question; the outcome appears only once the answer is revealed. */
+  /** The most recently revealed Question, prepared or Ad Hoc (undefined in a Game revealed before reveal_order existed). */
+  private lastRevealed(gameId: string): QuestionRow | undefined {
+    return this.db
+      .prepare(
+        `SELECT id, kind, text, options, correct_index, time_limit_seconds FROM game_questions
+         WHERE game_id = ? AND reveal_order IS NOT NULL ORDER BY reveal_order DESC LIMIT 1`,
+      )
+      .get(gameId) as QuestionRow | undefined;
+  }
+
+  private answerOf(gameQuestionId: number, playerId: number): { choice_index: number; points: number } | undefined {
+    return this.db
+      .prepare("SELECT choice_index, points FROM answers WHERE game_question_id = ? AND player_id = ?")
+      .get(gameQuestionId, playerId) as { choice_index: number; points: number } | undefined;
+  }
+
+  /**
+   * What one Player did on the current Question; the outcome appears only once the answer is revealed. The result is
+   * about the last revealed Question, like the Leaderboard: after Ad Hoc mode that is the Ad Hoc slot, not the
+   * Quiz's Question the Game went back to.
+   */
   forPlayer(gameId: string, playerId: number): PlayerPlay {
     const game = this.game(gameId);
     const question = this.current(gameId, game);
-    const row =
-      question &&
-      (this.db
-        .prepare("SELECT choice_index, points FROM answers WHERE game_question_id = ? AND player_id = ?")
-        .get(question.id, playerId) as { choice_index: number; points: number } | undefined);
+    const row = question && this.answerOf(question.id, playerId);
     const play: PlayerPlay = { answer: row ? { choiceIndex: row.choice_index } : null };
     if (question && (game.phase === "revealed" || game.phase === "leaderboard" || game.phase === "finished")) {
-      const score = (this.db.prepare("SELECT score FROM players WHERE id = ?").get(playerId) as { score: number }).score;
-      const rank =
-        1 + (this.db.prepare("SELECT COUNT(*) AS n FROM players WHERE game_id = ? AND score > ?").get(gameId, score) as { n: number }).n;
-      play.result = { correct: !!row && row.choice_index === question.correct_index, points: row?.points ?? 0, rank };
+      const revealed = this.lastRevealed(gameId) ?? question;
+      const answer = revealed.id === question.id ? row : this.answerOf(revealed.id, playerId);
+      const mine = this.standings(gameId).find((r) => r.id === playerId)!;
+      play.result = {
+        correct: !!answer && answer.choice_index === revealed.correct_index,
+        points: answer?.points ?? 0,
+        rank: mine.rank,
+        previousRank: mine.previousRank,
+        correctIndex: revealed.correct_index,
+        correctOption: this.optionsOf(revealed, game.language)[revealed.correct_index],
+      };
     }
     return play;
   }

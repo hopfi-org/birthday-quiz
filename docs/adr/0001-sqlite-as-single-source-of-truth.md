@@ -12,3 +12,4 @@ A Game must survive a crash of the app or the Presenter Screen mid-party. Every 
 
 - There is a single writer, so the app runs as one instance and does not scale out.
 - Database size grows with images, so uploads must be resized and capped.
+- What happened in a Game is stored; what can be computed from it is derived, not stored. For example, the Leaderboard's previous ranking (behind Movement) is computed from the saved answers: each Score minus the points of the last Question. The one fact that computation needs and nothing else records is which Question was revealed last, so `game_questions.reveal_order` stores the order of reveals (1, 2, …; NULL until revealed). Ad Hoc slots and prepared Questions interleave, and after the last Ad Hoc slot the Game returns to the Quiz by itself, so neither row ids nor the Game's position give that order. Games revealed before the column existed fall back to the current Question.

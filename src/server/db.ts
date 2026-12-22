@@ -136,6 +136,9 @@ export function openDatabase(path: string): DatabaseSync {
   addColumn(db, "games", "adhoc_total", "INTEGER NOT NULL DEFAULT 0");
   addColumn(db, "games", "adhoc_used", "INTEGER NOT NULL DEFAULT 0");
   addColumn(db, "games", "adhoc_slot", "INTEGER NOT NULL DEFAULT 0");
+  // Order in which a Game's Questions were revealed (1, 2, …; NULL until then): Ad Hoc slots and prepared Questions
+  // interleave, so the Leaderboard needs it to know the last Question. Rankings themselves are derived, never stored.
+  addColumn(db, "game_questions", "reveal_order", "INTEGER");
   // Join Code: 6 digits, unique among unfinished Games only, so a finished Game's code is free again. Games from before
   // get a code if they are still unfinished; finished ones stay empty.
   addColumn(db, "games", "join_code", "TEXT");

@@ -3,6 +3,7 @@ import { api, ApiError, forgetPlayerToken, getPlayerToken, savePlayerToken, type
 import { LanguageProvider, messagesFor, useT } from "../i18n.tsx";
 import { useLobby } from "../useLobby.ts";
 import { Countdown } from "./Countdown.tsx";
+import { MovementBadge } from "./MovementBadge.tsx";
 import { OptionBadge } from "./OptionBadge.tsx";
 
 export function PlayerView() {
@@ -191,15 +192,21 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
       return (
         <main class="welcome">
           <h1 data-testid="result">{result?.correct ? t.correct : mine === undefined ? t.tooLate : t.wrong}</h1>
-          <p>
-            <strong data-testid="points">+{result?.points ?? 0}</strong> {t.pointsWord}
-          </p>
-          <p>
+          <p class="result-line">
+            {/* "+850 points · ▲2 → Rank 3"; no Movement after the first Question. */}
+            <strong data-testid="points">+{result?.points ?? 0}</strong> {t.pointsWord} ·{" "}
+            {result && result.previousRank !== null && (
+              <>
+                <MovementBadge rank={result.rank} previousRank={result.previousRank} testId="movement" /> →{" "}
+              </>
+            )}
             {t.rank} <strong data-testid="rank">{result?.rank ?? "–"}</strong>
           </p>
-          <p class="hint correct-answer">
-            <OptionBadge index={q.correctIndex!} /> {t.correctAnswerIs(q.options[q.correctIndex!])}
-          </p>
+          {result && (
+            <p class="hint correct-answer">
+              <OptionBadge index={result.correctIndex} /> {t.correctAnswerIs(result.correctOption)}
+            </p>
+          )}
         </main>
       );
     }

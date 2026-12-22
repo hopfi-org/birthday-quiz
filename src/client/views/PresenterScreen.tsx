@@ -1,9 +1,10 @@
-import { useEffect, useState } from "preact/hooks";
-import { api, ApiError, forgetToken, getToken, type AdvanceOptions, type GameData, type PlayState } from "../api.ts";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { api, ApiError, forgetToken, getToken, type AdvanceOptions, type GameData, type Phase, type PlayState } from "../api.ts";
 import { LanguageProvider, messagesFor, useT } from "../i18n.tsx";
 import { useLobby } from "../useLobby.ts";
 import { Countdown } from "./Countdown.tsx";
 import { HostLogin } from "./host/HostLogin.tsx";
+import { Leaderboard } from "./Leaderboard.tsx";
 import { QuestionSlide } from "./QuestionSlide.tsx";
 
 export function PresenterScreen() {
@@ -81,6 +82,17 @@ function Live({ game, token }: { game: GameData; token: string }) {
   const t = useT();
   const lobby = useLobby(game.id);
   const [error, setError] = useState("");
+  // The Leaderboard animates only when this screen saw it follow the reveal: never after a reload or a later step.
+  const seen = useRef<{ step: string; phase: Phase } | null>(null);
+  const animateBoard = useRef(false);
+  if (lobby) {
+    const { phase } = lobby.play;
+    const step = stepOf(lobby.play);
+    if (step !== seen.current?.step) {
+      animateBoard.current = seen.current?.phase === "revealed" && phase === "leaderboard";
+      seen.current = { step, phase };
+    }
+  }
   if (!lobby) return <main><p>{t.loading}</p></main>;
   const { play } = lobby;
   const lastQuestion = play.position >= play.questionCount;
@@ -107,7 +119,7 @@ function Live({ game, token }: { game: GameData; token: string }) {
   }
   return (
     <>
-      {play.phase === "lobby" ? <Lobby game={game} players={lobby.players} /> : <Stage game={game} play={play} />}
+      {play.phase === "lobby" ? <Lobby game={game} players={lobby.players} /> : <Stage game={game} play={play} animateBoard={animateBoard.current} />}
       <footer class="host-controls">
         {controls.map((c) => (
           <button key={c.label} type="button" onClick={() => send(c.options)}>
@@ -120,7 +132,10 @@ function Live({ game, token }: { game: GameData; token: string }) {
   );
 }
 
-function Stage({ game, play }: { game: GameData; play: PlayState }) {
+/** One step of the Game: phase, Question and Ad Hoc slot. Each Leaderboard is its own step. */
+const stepOf = (play: PlayState) => `${play.phase}:${play.position}:${play.adHoc?.slot ?? 0}`;
+
+function Stage({ game, play, animateBoard }: { game: GameData; play: PlayState; animateBoard: boolean }) {
   const t = useT();
   const q = play.question;
   if (play.phase === "finished" || (play.phase === "leaderboard" && !q)) {
@@ -156,7 +171,7 @@ function Stage({ game, play }: { game: GameData; play: PlayState }) {
       <main class="presenter">
         <p class="hint">{hint}</p>
         <h2>{t.leaderboard}</h2>
-        <Leaderboard rows={play.leaderboard ?? []} />
+        <Leaderboard key={stepOf(play)} rows={play.leaderboard ?? []} animate={animateBoard} />
       </main>
     );
   if (!q) return <main class="presenter" />;
@@ -177,21 +192,6 @@ function Stage({ game, play }: { game: GameData; play: PlayState }) {
         }
       />
     </main>
-  );
-}
-
-function Leaderboard({ rows }: { rows: NonNullable<PlayState["leaderboard"]> }) {
-  const t = useT();
-  return (
-    <ol class="leaderboard" aria-label={t.leaderboard}>
-      {rows.map((r) => (
-        <li key={r.alias} data-rank={r.rank}>
-          <span class="rank">{r.rank}</span> <span aria-hidden="true">{r.icon}</span> {r.alias}
-          {r.isTeam && <span class="team">{t.team}</span>}
-          <span class="score">{r.score}</span>
-        </li>
-      ))}
-    </ol>
   );
 }
 

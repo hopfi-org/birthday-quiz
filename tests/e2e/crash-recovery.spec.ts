@@ -56,6 +56,8 @@ test("a restart mid-Question and mid-Leaderboard resumes the Game with identical
     await reopened.getByRole("button", { name: "Show Leaderboard" }).click();
     const rows = reopened.getByRole("list", { name: "Leaderboard" }).getByRole("listitem");
     await expect(rows).toHaveCount(2);
+    // The Leaderboard first shows the previous Scores, then counts up to the new ones.
+    await expect(reopened.getByRole("list", { name: "Leaderboard" })).toHaveAttribute("data-stage", "done", { timeout: 5000 });
     const scores = await rows.locator(".score").allInnerTexts();
     expect(Number(scores[0])).toBeGreaterThanOrEqual(500);
     expect(scores[1]).toBe("0");
