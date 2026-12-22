@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { ALIAS_SETS, addAliasSet } from "../../alias-sets.ts";
 import { api, type AliasData } from "../../api.ts";
 import { useT } from "../../i18n.tsx";
 import { SaveStatus, useAutosave } from "./autosave.tsx";
@@ -20,6 +21,7 @@ export function AliasEditor({ aliases, expectedPlayers, onSaveAliases, onSaveExp
   const t = useT();
   const [name, setName] = useState("");
   const [icon, setIcon] = useState(ICON_CHOICES[0]);
+  const [aliasSetId, setAliasSetId] = useState(ALIAS_SETS[0]?.id ?? "");
   const [expected, setExpected] = useState(expectedPlayers);
   // Only this field changes the number, so it is not synced back from the Quiz (a late sync could undo typing).
   const [expectedState, commitExpected] = useAutosave();
@@ -81,6 +83,29 @@ export function AliasEditor({ aliases, expectedPlayers, onSaveAliases, onSaveExp
           </li>
         ))}
       </ul>
+
+      {ALIAS_SETS.length > 0 && (
+        <form
+          class="alias-set"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const set = ALIAS_SETS.find((s) => s.id === aliasSetId);
+            if (set) void save(addAliasSet(aliases, set));
+          }}
+        >
+          <label>
+            {t.aliasSet}
+            <select value={aliasSetId} onChange={(e) => setAliasSetId(e.currentTarget.value)}>
+              {ALIAS_SETS.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" disabled={saving}>{t.addAliasSet}</button>
+        </form>
+      )}
 
       <form
         onSubmit={async (e) => {
