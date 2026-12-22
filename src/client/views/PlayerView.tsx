@@ -3,6 +3,7 @@ import { api, ApiError, forgetPlayerToken, getPlayerToken, savePlayerToken, type
 import { LanguageProvider, messagesFor, useT } from "../i18n.tsx";
 import { useLobby } from "../useLobby.ts";
 import { Countdown } from "./Countdown.tsx";
+import { OptionBadge } from "./OptionBadge.tsx";
 
 export function PlayerView() {
   const gameId = location.pathname.split("/")[2];
@@ -217,7 +218,8 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
               }
             }}
           >
-            {option}
+            <OptionBadge index={i} />
+            <span>{option}</span>
           </button>
         ))}
       </div>

@@ -1,5 +1,5 @@
 import { render } from "preact";
-import "./styles.css";
+import "./styles/index.css";
 import { LanguageProvider, useT } from "./i18n.tsx";
 import { HostEditor } from "./views/HostEditor.tsx";
 import { PlayerView } from "./views/PlayerView.tsx";
@@ -18,6 +18,12 @@ function Home() {
     </main>
   );
 }
+
+// The stylesheet picks the theme and the view's own styles from <html>: the Host editor is light, the Player View and
+// the Presenter Screen (beamer) are dark.
+const view = (["host", "present", "play"] as const).find(isView) ?? "home";
+document.documentElement.dataset.view = view;
+document.documentElement.dataset.theme = view === "present" || view === "play" ? "dark" : "light";
 
 // Each view sets the Language it speaks: the browser's until it knows its Quiz or Game.
 function App() {

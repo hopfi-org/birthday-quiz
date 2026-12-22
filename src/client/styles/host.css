@@ -1,0 +1,67 @@
+/* Host editor: light soft UI. */
+.host-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+[data-view="host"] main > section,
+[data-view="host"] main > form {
+  margin: var(--space-5) 0;
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-raised);
+}
+
+.questions {
+  padding-left: var(--space-5);
+}
+
+.question {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-raised);
+}
+
+.thumb {
+  max-width: 100%;
+  max-height: 10rem;
+  border-radius: var(--radius-sm);
+}
+
+.option {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: var(--space-2) 0;
+}
+
+.option input:not([type="radio"]) {
+  flex: 1;
+  margin-top: 0;
+}
+
+.option button {
+  margin: 0;
+}
+
+.aliases {
+  padding: 0;
+  list-style: none;
+}
+
+.aliases li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+}
+
+.aliases li button {
+  margin-left: auto;
+}

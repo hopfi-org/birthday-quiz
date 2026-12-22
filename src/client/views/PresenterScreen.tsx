@@ -4,6 +4,7 @@ import { LanguageProvider, messagesFor, useT } from "../i18n.tsx";
 import { useLobby } from "../useLobby.ts";
 import { Countdown } from "./Countdown.tsx";
 import { HostLogin } from "./host/HostLogin.tsx";
+import { OptionBadge } from "./OptionBadge.tsx";
 
 export function PresenterScreen() {
   const gameId = location.pathname.split("/")[2];
@@ -168,7 +169,8 @@ function Stage({ game, play }: { game: GameData; play: PlayState }) {
             <ol class="choices" aria-label={t.answerOptionsAria}>
               {q.options.map((option, i) => (
                 <li key={i} class={q.correctIndex === i ? "correct" : q.correctIndex !== undefined ? "wrong" : ""}>
-                  {option}
+                  <OptionBadge index={i} />
+                  <span>{option}</span>
                   {q.correctIndex === i && <strong>{t.correctMark}</strong>}
                 </li>
               ))}
