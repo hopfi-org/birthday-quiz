@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { api } from "../../api.ts";
-import { LANGUAGES, LANGUAGE_NAMES, type Language, useT } from "../../i18n.tsx";
+import { type Language, useT } from "../../i18n.tsx";
+import { LanguageSelect } from "./LanguageSelect.tsx";
 import { SaveStatus, useAutosave } from "./autosave.tsx";
 import type { Editor } from "./editor.ts";
 import { QuizSummary } from "./QuizSummary.tsx";
@@ -46,16 +47,7 @@ export function QuizSettings({ editor }: { editor: Editor }) {
         <SaveStatus state={titleState} testId="title-status" />
       </div>
       <div class="field">
-        <label>
-          {t.language}
-          <select value={quiz.language} onChange={(e) => void saveLanguage(e.currentTarget.value as Language)}>
-            {LANGUAGES.map((l) => (
-              <option key={l} value={l}>
-                {LANGUAGE_NAMES[l]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <LanguageSelect value={quiz.language} onChange={(language) => void saveLanguage(language)} />
         <SaveStatus state={languageState} testId="language-status" />
       </div>
       <QuizSummary quiz={quiz} />

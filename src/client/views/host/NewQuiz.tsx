@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { api, saveToken } from "../../api.ts";
-import { browserLanguage, LANGUAGES, LANGUAGE_NAMES, type Language, useT } from "../../i18n.tsx";
+import { browserLanguage, type Language, useT } from "../../i18n.tsx";
+import { LanguageSelect } from "./LanguageSelect.tsx";
 import { WizardHeader } from "./Wizard.tsx";
 
 /** Step 1 of creating a Quiz, Basics: title, Language and Host password. Creates the Quiz and goes on to step 2. */
@@ -35,16 +36,7 @@ export function NewQuiz() {
             {t.quizTitle}
             <input value={title} onInput={(e) => setTitle(e.currentTarget.value)} required maxLength={100} />
           </label>
-          <label>
-            {t.language}
-            <select value={language} onChange={(e) => setLanguage(e.currentTarget.value as Language)}>
-              {LANGUAGES.map((l) => (
-                <option key={l} value={l}>
-                  {LANGUAGE_NAMES[l]}
-                </option>
-              ))}
-            </select>
-          </label>
+          <LanguageSelect value={language} onChange={setLanguage} />
           <label>
             {t.hostPassword}
             <input type="password" value={password} onInput={(e) => setPassword(e.currentTarget.value)} required minLength={4} />

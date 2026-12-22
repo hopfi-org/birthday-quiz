@@ -22,6 +22,18 @@ test("a new Quiz goes through the wizard: Basics, Questions with Ad Hoc count, A
   await page.getByRole("button", { name: "Add an Ad Hoc Question" }).click();
   await expect(page.getByLabel(/Ad Hoc Questions/)).toHaveValue("2");
   await expect(page.getByTestId("adhoc-status")).toHaveText("Saved ✓");
+  // A count the server refuses shows why; leaving the field again tries again (another request), not silently.
+  const patches = () => page.waitForRequest((r) => r.method() === "PATCH" && r.url().includes("/api/quizzes/"));
+  await page.getByLabel(/Ad Hoc Questions/).fill("25");
+  await Promise.all([patches(), page.getByLabel(/Ad Hoc Questions/).blur()]);
+  await expect(page.getByRole("alert")).toHaveText("The number of Ad Hoc Questions must be 0 to 20");
+  await page.getByLabel(/Ad Hoc Questions/).focus();
+  await Promise.all([patches(), page.getByLabel(/Ad Hoc Questions/).blur()]);
+  await expect(page.getByRole("alert")).toHaveText("The number of Ad Hoc Questions must be 0 to 20");
+  await page.getByLabel(/Ad Hoc Questions/).fill("2");
+  await page.getByLabel(/Ad Hoc Questions/).blur();
+  await expect(page.getByTestId("adhoc-status")).toHaveText("Saved ✓");
+  await expect(page.getByRole("alert")).toHaveCount(0);
   await page.getByRole("button", { name: "Next" }).click();
 
   await expect(page.getByRole("heading", { name: "Step 3 of 4: Aliases" })).toBeVisible();

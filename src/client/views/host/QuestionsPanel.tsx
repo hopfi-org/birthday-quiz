@@ -92,6 +92,9 @@ function AdHocStepper({ editor }: { editor: Editor }) {
     void commit(async () => {
       const saved = await attempt((tok) => api.setAdHocCount(quizId, tok, count));
       update((q) => ({ ...q, adHocCount: saved.adHocCount }));
+    }).then((ok) => {
+      // A refused count was not saved: leaving the field again must try again.
+      if (!ok) setSent(NaN);
     });
   };
 
