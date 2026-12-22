@@ -113,6 +113,8 @@ const en = {
   pickIcon: "Pick an icon",
   useIcon: (icon: string) => `Use icon ${icon}`,
   addAlias: "Add Alias",
+  aliasSet: "Alias Set",
+  addAliasSet: "Add Alias Set",
 
   // Presenter Screen
   startFromHostBefore: "Start a Game from the ",
@@ -299,6 +301,8 @@ const de: Messages = {
   pickIcon: "Symbol auswählen",
   useIcon: (icon) => `Symbol ${icon} verwenden`,
   addAlias: "Alias hinzufügen",
+  aliasSet: "Alias-Set",
+  addAliasSet: "Alias-Set hinzufügen",
 
   startFromHostBefore: "Starte ein Spiel im ",
   startFromHostAfter: ", um es hier anzuzeigen.",

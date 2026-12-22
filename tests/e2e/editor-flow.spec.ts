@@ -38,7 +38,7 @@ test("a new Quiz goes through the wizard: Basics, Questions with Ad Hoc count, A
 
   await expect(page.getByRole("heading", { name: "Step 3 of 4: Aliases" })).toBeVisible();
   await page.getByLabel("Alias name").fill("Captain Cake");
-  await page.getByRole("button", { name: "Add Alias" }).click();
+  await page.getByRole("button", { name: "Add Alias", exact: true }).click();
   await expect(page.getByRole("list", { name: "Aliases" })).toContainText("Captain Cake");
   await page.getByRole("button", { name: "Next" }).click();
 

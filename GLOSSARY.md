@@ -22,6 +22,10 @@ _Avoid_: Guest, participant, user
 A funny name paired with an icon, assigned randomly to a Player on joining and never shared by two Players in a Game. The Host can author Aliases in the Quiz; when those run out, Aliases are drawn from a built-in pool of random names and icons. Players reveal themselves by speaking up.
 _Avoid_: Nickname, username, avatar
 
+**Alias Set**:
+A named list of Aliases that comes with the app, such as Allgäu. The Host can copy one into a Quiz's Host-authored Aliases, which adds every Alias whose name the Quiz does not have yet; after that the copies are ordinary Host-authored Aliases. Its name is never translated.
+_Avoid_: Alias list, alias template, alias pool
+
 **Team**:
 A couple or group that joins as one Player, on one device, under a single Alias. It answers and scores as a single Player.
 _Avoid_: Group, couple, duo
