@@ -33,8 +33,12 @@ The persistent template a Host prepares in advance: its Questions, its number of
 _Avoid_: Template game, Game (a Game is one run of a Quiz)
 
 **Question**:
-A prepared item in a Quiz with question text, a background picture, answer options and a correct answer. It is either multiple choice or true/false.
+A prepared item in a Quiz with question text, zero or more Pictures, answer options and a correct answer. It is either multiple choice or true/false.
 _Avoid_: Prepared question, item
+
+**Picture**:
+A photo the Host attaches to a Question. The Presenter Screen arranges a Question's Pictures by itself, like prints in a photo book around the question text; the Host chooses which Pictures, never where they go.
+_Avoid_: Image, photo, background picture
 
 **Language**:
 English or German, chosen by the Host when creating a Quiz and changeable later. It decides the language of everything Players and the audience see (Player View, Presenter Screen, built-in Alias pool, server messages) and of the Host editor inside the Quiz; the Host editor outside a Quiz follows the browser language. Host-authored content (Question texts, Aliases) is never translated. A Game copies the Language of its Quiz, so changing it affects only future Games.
@@ -63,8 +67,16 @@ The view each Player sees on their phone to join and answer.
 _Avoid_: Client, mobile view
 
 **Leaderboard**:
-The ranking of Players by score, shown by the Presenter Screen.
+The ranking of Players by Score, shown by the Presenter Screen after every Question. Next to each Player it shows their Movement and the points they gained in the last Question. After the last Question it becomes the final Leaderboard, whose top three stand on a Podium.
 _Avoid_: Scoreboard, ranking
+
+**Movement**:
+How many places a Player rose or fell on the Leaderboard because of the last Question (the most recently revealed one, prepared or Ad Hoc).
+_Avoid_: Round change, delta, trend
+
+**Podium**:
+The top three places of the final Leaderboard, revealed one after another by the Host, third place first. Players with equal Scores share a place.
+_Avoid_: Winners' list, top three
 
 **Score**:
 The points a Player has collected. A correct answer earns points, and the faster the answer, the more points.
