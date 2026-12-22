@@ -298,8 +298,11 @@
   transition: opacity var(--duration-slow);
 }
 
-/* Out of the audience's sight until the Host moves the mouse; a keyboard user who tabs into it sees it too. */
-.host-controls[data-visible="false"]:not(:focus-within) {
+/*
+ * Out of the audience's sight until the Host moves the mouse. A keyboard user who tabs into it sees it too; a button
+ * focused by a mouse click does not keep it (:focus-visible, not :focus-within).
+ */
+.host-controls[data-visible="false"]:not(:has(:focus-visible)) {
   opacity: 0;
 }
 

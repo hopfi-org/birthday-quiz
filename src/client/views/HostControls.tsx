@@ -28,16 +28,16 @@ export function controlsFor(play: PlayState, t: Messages): Control[] {
       ];
     if (play.phase === "revealed") return [next(t.showLeaderboard)];
     if (play.phase === "leaderboard") {
-      const back: Control = { label: t.backToQuiz, options: { to: "quiz" }, keys: ["q"] };
+      const back: Control = { label: t.backToQuiz, options: { to: "quiz" }, keys: [t.quizKey] };
       // Without a slot left, going back to the Quiz is the only step on.
-      return play.adHocLeft > 0 ? [next(t.nextAdHoc), back] : [{ ...back, keys: [...NEXT_KEYS, "q"] }];
+      return play.adHocLeft > 0 ? [next(t.nextAdHoc), back] : [{ ...back, keys: [...NEXT_KEYS, t.quizKey] }];
     }
     return [];
   }
   const lastQuestion = play.position >= play.questionCount;
   const label = play.phase === "leaderboard" && lastQuestion ? t.finishGame : t.nextLabel[play.phase];
   const controls = label ? [next(label)] : [];
-  if (play.phase === "leaderboard" && play.adHocLeft > 0) controls.push({ label: t.adHocMode, options: { to: "adhoc" }, keys: ["a"] });
+  if (play.phase === "leaderboard" && play.adHocLeft > 0) controls.push({ label: t.adHocMode, options: { to: "adhoc" }, keys: [t.adHocKey] });
   return controls;
 }
 
@@ -50,8 +50,8 @@ export function HostControls({ controls, send, error }: { controls: Control[]; s
   const t = useT();
   const [mouseMoved, setMouseMoved] = useState(false);
   // The key handler is registered once and reads the controls of the moment.
-  const current = useRef({ controls, send });
-  current.current = { controls, send };
+  const latest = useRef({ controls, send });
+  latest.current = { controls, send };
 
   // Registered right after the first render, not after the paint: a clicker pressed as the screen appears still works.
   useLayoutEffect(() => {
@@ -64,11 +64,11 @@ export function HostControls({ controls, send, error }: { controls: Control[]; s
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-      const control = current.current.controls.find((c) => c.keys.includes(key));
+      const control = latest.current.controls.find((c) => c.keys.includes(key));
       if (!control) return;
       // Also keeps Space from pressing a focused button a second time, and from scrolling.
       e.preventDefault();
-      current.current.send(control.options);
+      latest.current.send(control.options);
     };
     addEventListener("mousemove", onMouseMove);
     addEventListener("keydown", onKeyDown);
@@ -82,10 +82,10 @@ export function HostControls({ controls, send, error }: { controls: Control[]; s
   return (
     <footer class="host-controls" data-visible={String(mouseMoved || !!error)}>
       {controls.map((c) => (
-        <button key={c.label} type="button" onClick={() => send(c.options)} aria-keyshortcuts={ariaKeys(c.keys)}>
+        <button key={c.label} type="button" onClick={() => send(c.options)} aria-keyshortcuts={c.keys.map((k) => keyName(k, t).aria).join(" ")}>
           {c.label}
           {/* Seen, not read out: aria-keyshortcuts tells screen readers, and the button keeps its plain name. */}
-          {shownKeys(c.keys, t).map((k) => (
+          {c.keys.flatMap((k) => keyName(k, t).shown ?? []).map((k) => (
             <kbd key={k} aria-hidden="true">
               {k}
             </kbd>
@@ -97,12 +97,15 @@ export function HostControls({ controls, send, error }: { controls: Control[]; s
   );
 }
 
-/** The keys as the bar names them: Space and → for the "next" keys (PageDown is the clicker's), letters in capitals. */
-function shownKeys(keys: string[], t: Messages): string[] {
-  return keys.flatMap((k) => (k === " " ? [t.spaceKey] : k === "ArrowRight" ? ["→"] : k === "PageDown" ? [] : [k.toUpperCase()]));
+/**
+ * How a key is named: `shown` in the bar (none for PageDown, the clicker's: the bar stays short), `aria` in
+ * aria-keyshortcuts syntax. Letters in capitals.
+ */
+function keyName(key: string, t: Messages): { shown?: string; aria: string } {
+  if (key === " ") return { shown: t.spaceKey, aria: "Space" };
+  if (key === "ArrowRight") return { shown: "→", aria: key };
+  if (key === "PageDown") return { aria: key };
+  return { shown: key.toUpperCase(), aria: key.toUpperCase() };
 }
-
-/** The keys in aria-keyshortcuts syntax: "Space ArrowRight PageDown", "A". */
-const ariaKeys = (keys: string[]) => keys.map((k) => (k === " " ? "Space" : k.length === 1 ? k.toUpperCase() : k)).join(" ");
 
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));

@@ -1,8 +1,8 @@
-import { devices, expect, test, type Page } from "@playwright/test";
+import { devices, expect, test, type Browser, type Page } from "@playwright/test";
 import { createQuizWithQuestion, joinUrlOf } from "./helpers/host.ts";
 
 /** A started Game of "Who baked the cake?" (Anna correct / Ben) with `adHoc` Ad Hoc slots, and one joined phone. */
-async function startGame(page: Page, browser: import("@playwright/test").Browser, adHoc = 0) {
+async function startGame(page: Page, browser: Browser, adHoc = 0) {
   await createQuizWithQuestion(page, "Show night", "cake1234");
   if (adHoc) {
     await page.getByLabel(/Ad Hoc Questions/).fill(String(adHoc));
@@ -58,6 +58,7 @@ test("the Host drives a whole Game by keyboard only, with the controls out of si
 
   // The mouse never moved: the controls stayed hidden the whole Game.
   await expect(bar).toHaveAttribute("data-visible", "false");
+  expect(await bar.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
   await presenter.context().close();
   await phone.context().close();
 });
@@ -75,6 +76,11 @@ test("the Host controls appear on mouse movement and hide again after a few seco
   await expect(bar).toHaveAttribute("data-visible", "true");
   await expect.poll(() => bar.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
   await expect(bar).toHaveAttribute("data-visible", "false", { timeout: 6000 });
+  await expect.poll(() => bar.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
+
+  // A keyboard user who tabs to a button sees the bar without moving the mouse.
+  while (!(await bar.getByRole("button").evaluate((el) => el === document.activeElement))) await presenter.keyboard.press("Tab");
+  await expect.poll(() => bar.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
   await presenter.context().close();
   await phone.context().close();
 });
