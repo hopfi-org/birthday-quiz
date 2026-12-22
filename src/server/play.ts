@@ -60,7 +60,15 @@ export interface PlayState {
 export interface PlayerPlay {
   answer: { choiceIndex: number } | null;
   /** Only from the reveal on. */
-  result?: { correct: boolean; points: number; rank: number; previousRank: number | null };
+  result?: {
+    correct: boolean;
+    points: number;
+    rank: number;
+    previousRank: number | null;
+    /** The correct answer of the Question the result is about (the last revealed one). */
+    correctIndex: number;
+    correctOption: string;
+  };
 }
 
 export type AnswerOutcome = "accepted" | "invalid-choice" | "not-open" | "already-answered";
@@ -324,29 +332,42 @@ export class Play {
   }
 
   /** The most recently revealed Question, prepared or Ad Hoc (undefined in a Game revealed before reveal_order existed). */
-  private lastRevealed(gameId: string): { id: number } | undefined {
+  private lastRevealed(gameId: string): QuestionRow | undefined {
     return this.db
-      .prepare("SELECT id FROM game_questions WHERE game_id = ? AND reveal_order IS NOT NULL ORDER BY reveal_order DESC LIMIT 1")
-      .get(gameId) as { id: number } | undefined;
+      .prepare(
+        `SELECT id, kind, text, options, correct_index, time_limit_seconds FROM game_questions
+         WHERE game_id = ? AND reveal_order IS NOT NULL ORDER BY reveal_order DESC LIMIT 1`,
+      )
+      .get(gameId) as QuestionRow | undefined;
   }
 
-  /** What one Player did on the current Question; the outcome appears only once the answer is revealed. */
+  private answerOf(gameQuestionId: number, playerId: number): { choice_index: number; points: number } | undefined {
+    return this.db
+      .prepare("SELECT choice_index, points FROM answers WHERE game_question_id = ? AND player_id = ?")
+      .get(gameQuestionId, playerId) as { choice_index: number; points: number } | undefined;
+  }
+
+  /**
+   * What one Player did on the current Question; the outcome appears only once the answer is revealed. The result is
+   * about the last revealed Question, like the Leaderboard: after Ad Hoc mode that is the Ad Hoc slot, not the
+   * Quiz's Question the Game went back to.
+   */
   forPlayer(gameId: string, playerId: number): PlayerPlay {
     const game = this.game(gameId);
     const question = this.current(gameId, game);
-    const row =
-      question &&
-      (this.db
-        .prepare("SELECT choice_index, points FROM answers WHERE game_question_id = ? AND player_id = ?")
-        .get(question.id, playerId) as { choice_index: number; points: number } | undefined);
+    const row = question && this.answerOf(question.id, playerId);
     const play: PlayerPlay = { answer: row ? { choiceIndex: row.choice_index } : null };
     if (question && (game.phase === "revealed" || game.phase === "leaderboard" || game.phase === "finished")) {
+      const revealed = this.lastRevealed(gameId) ?? question;
+      const answer = revealed.id === question.id ? row : this.answerOf(revealed.id, playerId);
       const mine = this.standings(gameId).find((r) => r.id === playerId)!;
       play.result = {
-        correct: !!row && row.choice_index === question.correct_index,
-        points: row?.points ?? 0,
+        correct: !!answer && answer.choice_index === revealed.correct_index,
+        points: answer?.points ?? 0,
         rank: mine.rank,
         previousRank: mine.previousRank,
+        correctIndex: revealed.correct_index,
+        correctOption: this.optionsOf(revealed, game.language)[revealed.correct_index],
       };
     }
     return play;

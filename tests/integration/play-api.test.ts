@@ -172,11 +172,11 @@ describe("answering and speed scoring", () => {
   });
 
   it("scores 0 for a wrong answer and for no answer", async () => {
-    expect(await scoreAfter(1000, 1)).toEqual({ correct: false, points: 0, rank: 1, previousRank: null });
+    expect(await scoreAfter(1000, 1)).toEqual({ correct: false, points: 0, rank: 1, previousRank: null, correctIndex: 0, correctOption: "a" });
     const { gameId, host } = await setup(1);
     const token = await join(gameId);
     await toPhase(gameId, host, ["question", "closed", "revealed"]);
-    expect((await me(gameId, token)).result).toEqual({ correct: false, points: 0, rank: 1, previousRank: null });
+    expect((await me(gameId, token)).result).toEqual({ correct: false, points: 0, rank: 1, previousRank: null, correctIndex: 0, correctOption: "a" });
   });
 
   it("keeps the first answer: a second tap is refused and changes nothing", async () => {
@@ -239,9 +239,9 @@ describe("Leaderboard", () => {
     await toPhase(gameId, host, ["closed"]);
     expect((await me(gameId, fast)).score).toBe(0); // not before the reveal
     await toPhase(gameId, host, ["revealed"]);
-    expect((await me(gameId, fast)).result).toEqual({ correct: true, points: 1000, rank: 1, previousRank: null });
-    expect((await me(gameId, tied)).result).toEqual({ correct: true, points: 750, rank: 2, previousRank: null });
-    expect((await me(gameId, wrong)).result).toEqual({ correct: false, points: 0, rank: 3, previousRank: null });
+    expect((await me(gameId, fast)).result).toEqual({ correct: true, points: 1000, rank: 1, previousRank: null, correctIndex: 0, correctOption: "a" });
+    expect((await me(gameId, tied)).result).toEqual({ correct: true, points: 750, rank: 2, previousRank: null, correctIndex: 0, correctOption: "a" });
+    expect((await me(gameId, wrong)).result).toEqual({ correct: false, points: 0, rank: 3, previousRank: null, correctIndex: 0, correctOption: "a" });
     expect((await state(gameId)).leaderboard).toBeNull();
     await toPhase(gameId, host, ["leaderboard"]);
     const board = (await state(gameId)).leaderboard!;
@@ -254,7 +254,7 @@ describe("Leaderboard", () => {
     await answer(gameId, wrong, 0);
     await toPhase(gameId, host, ["closed", "revealed"]);
     expect((await me(gameId, tied)).score).toBe(1750);
-    expect((await me(gameId, fast)).result).toEqual({ correct: false, points: 0, rank: 2, previousRank: 1 });
+    expect((await me(gameId, fast)).result).toEqual({ correct: false, points: 0, rank: 2, previousRank: 1, correctIndex: 0, correctOption: "a" });
     expect((await me(gameId, wrong)).result).toMatchObject({ points: 1000, rank: 2, previousRank: 3 });
     await toPhase(gameId, host, ["leaderboard"]);
     // Movement compares the shared ranks: 1, 2, 3 before, 1, 2, 2 now.
@@ -453,6 +453,9 @@ describe("Ad Hoc mode", () => {
     // After the last slot the Game goes back to the Quiz on its own: the same Leaderboard, not the one of Question 1.
     await advance(gameId, host);
     expect((await state(gameId)).leaderboard!.map((r) => [r.score, r.previousRank, r.rank, r.gained])).toEqual(board);
+    // The phones still show the result of the Ad Hoc Question, not a mix of it and Question 1.
+    expect((await me(gameId, a)).result).toEqual({ correct: false, points: 0, rank: 1, previousRank: 1, correctIndex: 1, correctOption: "False" });
+    expect((await me(gameId, b)).result).toEqual({ correct: true, points: 1000, rank: 1, previousRank: 2, correctIndex: 1, correctOption: "False" });
     await advance(gameId, host);
     expect((await state(gameId)).phase).toBe("finished");
     expect((await state(gameId)).leaderboard!.map((r) => [r.score, r.previousRank, r.rank, r.gained])).toEqual(board);

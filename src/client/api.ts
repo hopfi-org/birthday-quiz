@@ -109,7 +109,7 @@ export interface PlayerData {
   /** The Player's answer to the current Question, if given. */
   answer?: { choiceIndex: number } | null;
   /** From the reveal on. */
-  result?: { correct: boolean; points: number; rank: number; previousRank: number | null };
+  result?: { correct: boolean; points: number; rank: number; previousRank: number | null; correctIndex: number; correctOption: string };
 }
 
 export interface LobbyData {

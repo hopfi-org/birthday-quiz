@@ -202,9 +202,11 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
             )}
             {t.rank} <strong data-testid="rank">{result?.rank ?? "–"}</strong>
           </p>
-          <p class="hint correct-answer">
-            <OptionBadge index={q.correctIndex!} /> {t.correctAnswerIs(q.options[q.correctIndex!])}
-          </p>
+          {result && (
+            <p class="hint correct-answer">
+              <OptionBadge index={result.correctIndex} /> {t.correctAnswerIs(result.correctOption)}
+            </p>
+          )}
         </main>
       );
     }
