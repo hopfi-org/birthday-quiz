@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { api, ApiError, forgetPlayerToken, getPlayerToken, savePlayerToken, type GameData, type PlayerData, type PlayState } from "../api.ts";
+import { api, ApiError, forgetPlayerToken, getPlayerToken, savePlayerToken, type GameData, type PlayerData } from "../api.ts";
 import { LanguageProvider, messagesFor, useT } from "../i18n.tsx";
 import { useLobby } from "../useLobby.ts";
 import { Countdown } from "./Countdown.tsx";
@@ -152,6 +152,7 @@ function JoinForm({ game, onJoined }: { game: GameData; onJoined: (token: string
 
 /** The joined Player's screen: follows the Game's phases and re-reads its own answer and result on every change. */
 function Playing({ game, initial, token }: { game: GameData; initial: PlayerData; token: string }) {
+  const t = useT();
   const lobby = useLobby(game.id);
   const [player, setPlayer] = useState(initial);
   const [error, setError] = useState("");
@@ -164,9 +165,87 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
   return (
     <>
       <PlayerHeader player={player} />
-      <Screen game={game} player={player} token={token} play={play} error={error} setPlayer={setPlayer} setError={setError} />
+      {screen()}
     </>
   );
+
+  /** The screen for the Game's current phase, below the header. */
+  function screen() {
+    if (!play || play.phase === "lobby") return <Welcome game={game} player={player} />;
+    const q = play.question;
+    if (play.phase === "finished" || (play.phase === "leaderboard" && !q))
+      return (
+        <main class="welcome">
+          <h1>{t.gameOver}</h1>
+          <p>{t.yourScore} <strong data-testid="my-score">{player.score}</strong></p>
+          {player.result && (
+            <p>{play.phase === "finished" && player.result.rank === 1 && player.score > 0 ? t.youWon : t.finishedAtRank(player.result.rank)}</p>
+          )}
+        </main>
+      );
+    if (!q) return <Welcome game={game} player={player} />;
+    const mine = player.answer?.choiceIndex;
+
+    if (play.phase === "revealed" || play.phase === "leaderboard") {
+      const result = player.result;
+      return (
+        <main class="welcome">
+          <h1 data-testid="result">{result?.correct ? t.correct : mine === undefined ? t.tooLate : t.wrong}</h1>
+          <p>
+            <strong data-testid="points">+{result?.points ?? 0}</strong> {t.pointsWord}
+          </p>
+          <p>
+            {t.rank} <strong data-testid="rank">{result?.rank ?? "–"}</strong>
+          </p>
+          <p class="hint correct-answer">
+            <OptionBadge index={q.correctIndex!} /> {t.correctAnswerIs(q.options[q.correctIndex!])}
+          </p>
+        </main>
+      );
+    }
+
+    return (
+      <main>
+        <p class="hint">
+          {play.adHoc ? t.adHocListen(play.adHoc.slot, play.adHoc.total) : t.questionOf(play.position, play.questionCount)}
+        </p>
+        <h1>{play.adHoc ? t.adHocTitle(play.adHoc.slot) : q.text}</h1>
+        {play.phase === "question" && mine === undefined && <Countdown play={play} />}
+        <div class="answer-buttons">
+          {q.options.map((option, i) => (
+            <button
+              key={i}
+              type="button"
+              class={mine === i ? "chosen" : ""}
+              aria-pressed={mine === i}
+              disabled={mine !== undefined || play.phase !== "question"}
+              onClick={async () => {
+                // The first tap is final: lock the buttons right away, the server keeps only the first answer.
+                setPlayer({ ...player, answer: { choiceIndex: i } });
+                try {
+                  await api.answer(game.id, token, i);
+                } catch (err) {
+                  setError((err as Error).message);
+                  api.me(game.id, token).then(setPlayer, () => {});
+                }
+              }}
+            >
+              <OptionBadge index={i} />
+              <span class="option-text">{option}</span>
+              {mine === i && (
+                <span class="chosen-mark" aria-hidden="true">
+                  ✓ {t.yourAnswer}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        {mine !== undefined && <p data-testid="locked">{t.answerLocked}</p>}
+        {mine === undefined && play.phase === "closed" && <p>{t.answersClosed}</p>}
+        {error && <p role="alert" class="error">{error}</p>}
+      </main>
+    );
+  }
 }
 
 /** Shown above every screen once a Player has joined: who they are and how they are doing. */
@@ -175,7 +254,7 @@ function PlayerHeader({ player }: { player: PlayerData }) {
   return (
     <header class="player-header">
       <span class="player-header-alias" data-testid="header-alias">
-        <span aria-hidden="true">{player.icon}</span> {player.alias}
+        <AliasLabel player={player} />
       </span>
       <span class="player-header-score">
         {t.scoreWord} <strong data-testid="header-score">{player.score}</strong>
@@ -184,98 +263,12 @@ function PlayerHeader({ player }: { player: PlayerData }) {
   );
 }
 
-/** The screen for the Game's current phase, below the header. */
-function Screen({
-  game,
-  player,
-  token,
-  play,
-  error,
-  setPlayer,
-  setError,
-}: {
-  game: GameData;
-  player: PlayerData;
-  token: string;
-  play: PlayState | undefined;
-  error: string;
-  setPlayer: (player: PlayerData) => void;
-  setError: (error: string) => void;
-}) {
-  const t = useT();
-  if (!play || play.phase === "lobby") return <Welcome game={game} player={player} />;
-  const q = play.question;
-  if (play.phase === "finished" || (play.phase === "leaderboard" && !q))
-    return (
-      <main class="welcome">
-        <h1>{t.gameOver}</h1>
-        <p>{t.yourScore} <strong data-testid="my-score">{player.score}</strong></p>
-        {player.result && (
-          <p>{play.phase === "finished" && player.result.rank === 1 && player.score > 0 ? t.youWon : t.finishedAtRank(player.result.rank)}</p>
-        )}
-      </main>
-    );
-  if (!q) return <Welcome game={game} player={player} />;
-  const mine = player.answer?.choiceIndex;
-
-  if (play.phase === "revealed" || play.phase === "leaderboard") {
-    const result = player.result;
-    return (
-      <main class="welcome">
-        <h1 data-testid="result">{result?.correct ? t.correct : mine === undefined ? t.tooLate : t.wrong}</h1>
-        <p>
-          <strong data-testid="points">+{result?.points ?? 0}</strong> {t.pointsWord}
-        </p>
-        <p>
-          {t.rank} <strong data-testid="rank">{result?.rank ?? "–"}</strong>
-        </p>
-        <p class="hint correct-answer">
-          <OptionBadge index={q.correctIndex!} /> {t.correctAnswerIs(q.options[q.correctIndex!])}
-        </p>
-      </main>
-    );
-  }
-
+/** A Player's Alias with its icon; the icon is only decoration for screen readers. */
+function AliasLabel({ player }: { player: PlayerData }) {
   return (
-    <main>
-      <p class="hint">
-        {play.adHoc ? t.adHocListen(play.adHoc.slot, play.adHoc.total) : t.questionOf(play.position, play.questionCount)}
-      </p>
-      <h1>{play.adHoc ? t.adHocTitle(play.adHoc.slot) : q.text}</h1>
-      {play.phase === "question" && mine === undefined && <Countdown play={play} />}
-      <div class="answer-buttons">
-        {q.options.map((option, i) => (
-          <button
-            key={i}
-            type="button"
-            class={mine === i ? "chosen" : ""}
-            aria-pressed={mine === i}
-            disabled={mine !== undefined || play.phase !== "question"}
-            onClick={async () => {
-              // The first tap is final: lock the buttons right away, the server keeps only the first answer.
-              setPlayer({ ...player, answer: { choiceIndex: i } });
-              try {
-                await api.answer(game.id, token, i);
-              } catch (err) {
-                setError((err as Error).message);
-                api.me(game.id, token).then(setPlayer, () => {});
-              }
-            }}
-          >
-            <OptionBadge index={i} />
-            <span class="option-text">{option}</span>
-            {mine === i && (
-              <span class="chosen-mark" aria-hidden="true">
-                ✓ {t.yourAnswer}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
-      {mine !== undefined && <p data-testid="locked">{t.answerLocked}</p>}
-      {mine === undefined && play.phase === "closed" && <p>{t.answersClosed}</p>}
-      {error && <p role="alert" class="error">{error}</p>}
-    </main>
+    <>
+      <span aria-hidden="true">{player.icon}</span> {player.alias}
+    </>
   );
 }
 
@@ -286,7 +279,7 @@ function Welcome({ game, player }: { game: GameData; player: PlayerData }) {
       <h1>{game.title}</h1>
       <p>{t.youAre}</p>
       <p class="alias" data-testid="my-alias">
-        <span aria-hidden="true">{player.icon}</span> {player.alias}
+        <AliasLabel player={player} />
       </p>
       {player.isTeam && <p>{t.playingAsTeam}</p>}
       <p>{t.waitingForHost}</p>

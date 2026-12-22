@@ -1,23 +1,31 @@
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
 import { addQuestion, createQuiz, createQuizWithQuestion, joinUrlOf } from "./helpers/host.ts";
 
-/** A Host with a started Game ("Who baked the cake?" Anna (correct) / Ben) and one joined phone. */
-async function gameWithOnePlayer(browser: Browser, phoneOptions = devices["Pixel 7"]) {
+/**
+ * Starts a Game of the Quiz that `setupQuiz` prepares (by default "Who baked the cake?" Anna (correct) / Ben) and opens
+ * its join page on a phone, by default a Pixel 7. `join()` presses the join button and waits for the Alias.
+ */
+async function startGame(
+  browser: Browser,
+  { setupQuiz = (page: Page) => createQuizWithQuestion(page, "Header night", "cake1234"), phoneViewport = devices["Pixel 7"].viewport } = {},
+) {
   const presenterContext = await browser.newContext({ ...devices["Desktop Chrome"] });
   const presenter = await presenterContext.newPage();
-  await createQuizWithQuestion(presenter, "Header night", "cake1234");
+  await setupQuiz(presenter);
   await presenter.getByRole("button", { name: "Start Game" }).click();
   await expect(presenter).toHaveURL(/\/present\/\w+$/);
-  const phoneContext = await browser.newContext(phoneOptions);
+  const phoneContext = await browser.newContext({ ...devices["Pixel 7"], viewport: phoneViewport });
   const phone = await phoneContext.newPage();
   await phone.goto(joinUrlOf(presenter));
-  await phone.getByRole("button", { name: "Join the Game" }).click();
-  await expect(phone.getByTestId("my-alias")).toBeVisible();
+  const join = async () => {
+    await phone.getByRole("button", { name: "Join the Game" }).click();
+    await expect(phone.getByTestId("my-alias")).toBeVisible();
+  };
   const close = async () => {
     await presenterContext.close();
     await phoneContext.close();
   };
-  return { presenter, phone, close };
+  return { presenter, phone, join, close };
 }
 
 /** The persistent header of the Player View: the Player's Alias with its icon, and their current Score. */
@@ -28,7 +36,8 @@ async function expectHeader(phone: Page, alias: string, score: string) {
 }
 
 test("the header shows the Player's Alias, icon and current Score on every screen after joining", async ({ browser }) => {
-  const { presenter, phone, close } = await gameWithOnePlayer(browser);
+  const { presenter, phone, join, close } = await startGame(browser);
+  await join();
   const alias = (await phone.getByTestId("my-alias").innerText()).trim(); // "<icon> <name>"
 
   await expectHeader(phone, alias, "0");
@@ -54,7 +63,8 @@ test("the header shows the Player's Alias, icon and current Score on every scree
 });
 
 test("the chosen answer tile is clearly marked, the others are not", async ({ browser }) => {
-  const { presenter, phone, close } = await gameWithOnePlayer(browser);
+  const { presenter, phone, join, close } = await startGame(browser);
+  await join();
   await presenter.getByRole("button", { name: "Show first Question" }).click();
   const anna = phone.getByRole("button", { name: "Anna" });
   const ben = phone.getByRole("button", { name: "Ben" });
@@ -71,25 +81,21 @@ test("the chosen answer tile is clearly marked, the others are not", async ({ br
 });
 
 test("the Player View is usable on a 360 px wide phone, from joining to Game over", async ({ browser }) => {
-  const presenterContext = await browser.newContext({ ...devices["Desktop Chrome"] });
-  const presenter = await presenterContext.newPage();
-  await createQuiz(presenter, "Narrow night", "cake1234");
   const longOption = "Supercalifragilisticexpialidocious-Schwarzwälderkirschtorte";
-  await addQuestion(presenter, { text: "Which cake did Anna bake for her fortieth birthday party?", options: [longOption, "Lemon", "Carrot", "Cheesecake"], correct: 0 });
-  await presenter.getByRole("button", { name: "Start Game" }).click();
-  await expect(presenter).toHaveURL(/\/present\/\w+$/);
-
-  const phoneContext = await browser.newContext({ ...devices["Pixel 7"], viewport: { width: 360, height: 740 } });
-  const phone = await phoneContext.newPage();
-  const fitsWidth = async (screen: string) => {
+  const { presenter, phone, join, close } = await startGame(browser, {
+    setupQuiz: async (page) => {
+      await createQuiz(page, "Narrow night", "cake1234");
+      await addQuestion(page, { text: "Which cake did Anna bake for her fortieth birthday party?", options: [longOption, "Lemon", "Carrot", "Cheesecake"], correct: 0 });
+    },
+    phoneViewport: { width: 360, height: 740 },
+  });
+  const fitsWidth = async (step: string) => {
     const width = await phone.evaluate(() => document.documentElement.scrollWidth);
-    expect(width, `${screen} scrolls sideways`).toBeLessThanOrEqual(360);
+    expect(width, `${step} scrolls sideways`).toBeLessThanOrEqual(360);
   };
 
-  await phone.goto(joinUrlOf(presenter));
   await fitsWidth("join");
-  await phone.getByRole("button", { name: "Join the Game" }).click();
-  await expect(phone.getByTestId("my-alias")).toBeVisible();
+  await join();
   await fitsWidth("welcome");
 
   await presenter.getByRole("button", { name: "Show first Question" }).click();
@@ -113,6 +119,5 @@ test("the Player View is usable on a 360 px wide phone, from joining to Game ove
   await fitsWidth("Game over");
   await expect(phone.getByRole("banner")).toBeInViewport();
 
-  await presenterContext.close();
-  await phoneContext.close();
+  await close();
 });
