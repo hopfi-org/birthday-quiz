@@ -5,7 +5,7 @@ import { isLanguage, requestLanguage } from "./language.ts";
 import { type Messages, messages } from "./messages.ts";
 import { MAX_UPLOAD_BYTES, processImage } from "./images.ts";
 import type { Games } from "./games.ts";
-import { MAX_PICTURES_PER_QUESTION } from "./pictures.ts";
+import { isPictureSeed, MAX_PICTURES_PER_QUESTION } from "./pictures.ts";
 import { Questions, type QuestionInput, TRUE_FALSE_OPTIONS } from "./questions.ts";
 import type { Quizzes } from "./quizzes.ts";
 
@@ -219,9 +219,13 @@ export function quizRoutes(quizzes: Quizzes, questions: Questions, games: Games)
       // Checked before decoding, so a full Question costs no image work; addPicture checks again.
       if (question.pictures.length >= MAX_PICTURES_PER_QUESTION)
         return c.json({ error: m.tooManyPictures(MAX_PICTURES_PER_QUESTION) }, 400);
+      // Optional: the layout seed a preview already used for this Picture.
+      const rawSeed = c.req.query("seed");
+      const seed = rawSeed === undefined ? undefined : /^\d+$/.test(rawSeed) ? Number(rawSeed) : NaN;
+      if (seed !== undefined && !isPictureSeed(seed)) return c.json({ error: m.badPictureSeed }, 400);
       const image = await processImage(Buffer.from(await c.req.arrayBuffer())).catch(() => undefined);
       if (!image) return c.json({ error: m.badImage }, 400);
-      const updated = questions.addPicture(quizId, questionId, image);
+      const updated = questions.addPicture(quizId, questionId, image, seed);
       if (updated === "full") return c.json({ error: m.tooManyPictures(MAX_PICTURES_PER_QUESTION) }, 400);
       return updated ? c.json(updated, 201) : c.json({ error: m.notFound }, 404);
     },

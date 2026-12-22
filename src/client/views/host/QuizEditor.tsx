@@ -175,12 +175,17 @@ export function QuizEditor({ quizId, onLanguage }: { quizId: string; onLanguage:
             position={quiz.questions.length + 1}
             count={quiz.questions.length + 1}
             onCancel={() => setAdding(false)}
-            onSubmit={async (input) => {
-              const created = await run((t) => api.addQuestion(quizId, t, input));
-              if (created) {
-                replaceQuestions([...quiz.questions, created]);
-                setAdding(false);
+            onSubmit={async (input, pending) => {
+              let created = await run((t) => api.addQuestion(quizId, t, input));
+              if (!created) return;
+              // The Question exists now: its Pictures follow, one at a time in the order picked, with their seeds.
+              for (const { file, seed } of pending) {
+                const updated = await run((t) => api.addPicture(quizId, t, created!.id, file, seed));
+                if (!updated) break;
+                created = updated;
               }
+              replaceQuestions([...quiz.questions, created]);
+              setAdding(false);
             }}
           />
         </section>

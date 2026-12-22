@@ -94,9 +94,9 @@ export class Questions {
   }
 
   /** Adds a Picture to the Question: "full" when it already has the most allowed, undefined if there is no such Question. */
-  addPicture(quizId: string, id: number, image: StoredImage): Question | "full" | undefined {
+  addPicture(quizId: string, id: number, image: StoredImage, seed?: number): Question | "full" | undefined {
     if (!this.get(quizId, id)) return undefined;
-    return this.pictures.add(id, image) ? this.get(quizId, id) : "full";
+    return this.pictures.add(id, image, seed) ? this.get(quizId, id) : "full";
   }
 
   /** Removes one Picture; false unless it belongs to this Question of this Quiz. */

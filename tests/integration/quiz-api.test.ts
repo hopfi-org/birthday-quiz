@@ -334,6 +334,32 @@ describe("Pictures", () => {
     expect((await readQuiz(id, token)).questions.find((q) => q.id === question.id)!.pictures).toHaveLength(1);
   });
 
+  it("keeps a layout seed given with the upload, so a preview made before saving stays true", async () => {
+    const { id, token } = await createQuiz();
+    const { question } = await addQuestion(id, token);
+    const res = await app.request(`/api/quizzes/${id}/questions/${question.id}/pictures?seed=123456`, {
+      method: "POST",
+      headers: { "content-type": "image/png", authorization: `Bearer ${token}` },
+      body: new Uint8Array(await png(400, 300)),
+    });
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as Record<string, any>).pictures[0].seed).toBe(123456);
+  });
+
+  it("refuses a layout seed that is not a whole number from 0 to 2^31 - 1", async () => {
+    const { id, token } = await createQuiz();
+    const { question } = await addQuestion(id, token);
+    for (const seed of ["-1", "2147483648", "1.5", "abc", ""]) {
+      const res = await app.request(`/api/quizzes/${id}/questions/${question.id}/pictures?seed=${seed}`, {
+        method: "POST",
+        headers: { "content-type": "image/png", authorization: `Bearer ${token}` },
+        body: new Uint8Array(await png(40, 30)),
+      });
+      expect(res.status, seed).toBe(400);
+    }
+    expect((await readQuiz(id, token)).questions[0].pictures).toEqual([]);
+  });
+
   it("rejects files that are not images", async () => {
     const { id, token } = await createQuiz();
     const { question } = await addQuestion(id, token);

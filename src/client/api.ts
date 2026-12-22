@@ -179,8 +179,9 @@ export const api = {
     request<void>("DELETE", `/api/quizzes/${id}/questions/${questionId}`, { token }),
   reorder: (id: string, token: string, order: number[]) =>
     request<QuestionData[]>("PUT", `/api/quizzes/${id}/questions/order`, { token, body: json({ order }) }),
-  addPicture: (id: string, token: string, questionId: number, file: File) =>
-    request<QuestionData>("POST", `/api/quizzes/${id}/questions/${questionId}/pictures`, {
+  /** `seed`: the layout seed a preview already used (new Questions); otherwise the server picks one. */
+  addPicture: (id: string, token: string, questionId: number, file: File, seed?: number) =>
+    request<QuestionData>("POST", `/api/quizzes/${id}/questions/${questionId}/pictures${seed === undefined ? "" : `?seed=${seed}`}`, {
       token,
       body: file,
       type: file.type || "application/octet-stream",

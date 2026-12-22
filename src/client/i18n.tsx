@@ -63,7 +63,7 @@ const en = {
   pictures: "Pictures",
   picturesHint: (max: number) =>
     `Up to ${max} Pictures. The Presenter Screen arranges them around the question by itself, like prints in a photo book.`,
-  picturesAfterSave: "You can add Pictures once the Question is saved.",
+  badPicture: "That file is not a usable picture (try a JPEG or PNG)",
   addPictures: "Add Pictures",
   pictureAlt: (n: number) => `Picture ${n} of this Question`,
   removePicture: (n: number) => `Remove Picture ${n}`,
@@ -214,7 +214,7 @@ const de: Messages = {
   pictures: "Bilder",
   picturesHint: (max) =>
     `Bis zu ${max} Bilder. Der Präsentationsbildschirm ordnet sie selbst um die Frage an, wie Abzüge in einem Fotobuch.`,
-  picturesAfterSave: "Bilder kannst du hinzufügen, sobald die Frage gespeichert ist.",
+  badPicture: "Diese Datei ist kein brauchbares Bild (versuche JPEG oder PNG)",
   addPictures: "Bilder hinzufügen",
   pictureAlt: (n) => `Bild ${n} dieser Frage`,
   removePicture: (n) => `Bild ${n} entfernen`,

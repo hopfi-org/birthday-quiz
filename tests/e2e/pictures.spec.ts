@@ -136,3 +136,30 @@ test("the Presenter Screen shows the photo-book layout of the preview, unmoved t
   await expect(page.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
   await expect(page.locator(".print")).toHaveCount(0);
 });
+
+test("a new Question takes Pictures before it is saved; they are uploaded with it and keep the previewed layout", async ({ page }) => {
+  await createQuiz(page, "Photo night", "cake1234");
+  await page.getByRole("button", { name: "Add Question" }).click();
+  await page.getByLabel("Question text").fill("Where was this taken?");
+  await page.getByLabel("Option 1", { exact: true }).fill("Bonn");
+  await page.getByLabel("Option 2", { exact: true }).fill("Köln");
+  await page.getByLabel("Option 1 is correct").check();
+  await page
+    .getByLabel("Add Pictures")
+    .setInputFiles([await png("a.png", 900, 1200, "#c82864"), await png("b.png", 1600, 1000, "#2864c8"), await png("c.png", 800, 800, "#28c864")]);
+  await expect(page.getByRole("img", { name: /^Picture \d of this Question$/ })).toHaveCount(3);
+  await page.getByRole("button", { name: "Remove Picture 3" }).click();
+  await expect(page.getByRole("img", { name: /^Picture \d of this Question$/ })).toHaveCount(2);
+  const preview = page.getByTestId("preview").getByTestId("slide");
+  await waitForPrints(page, preview);
+  const previewed = await expectPrintsClear(preview, 2);
+
+  await page.getByRole("button", { name: "Add Question", exact: true }).last().click();
+  const card = page.locator("article.question");
+  await expect(card.getByRole("img", { name: /^Picture \d of this Question$/ })).toHaveCount(2);
+
+  // After saving, the Question's form shows the same arrangement as before.
+  await card.getByRole("button", { name: "Edit" }).click();
+  await waitForPrints(page, preview);
+  expectSameArrangement(await expectPrintsClear(preview, 2), previewed);
+});

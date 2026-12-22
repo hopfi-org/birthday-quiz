@@ -34,8 +34,11 @@ interface Row {
 
 /** A fresh unguessable Picture id: the URL is public, so knowing it is what lets a screen show the Picture. */
 const newPictureId = () => randomHex(12);
-/** A layout seed: a non-negative 31-bit integer. */
-export const newPictureSeed = () => randomInt(2 ** 31);
+/** Layout seeds are whole numbers from 0 to 2^31 - 1. */
+const SEED_RANGE = 2 ** 31;
+export const newPictureSeed = () => randomInt(SEED_RANGE);
+export const isPictureSeed = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0 && value < SEED_RANGE;
 
 const toPicture = (r: Row): Picture => ({ id: r.id, url: `/api/pictures/${r.id}`, width: r.width, height: r.height, seed: r.seed });
 
@@ -56,8 +59,11 @@ export class Pictures {
     return rows.map(toPicture);
   }
 
-  /** Adds a Picture to a Question; false when it already has the most Pictures allowed. */
-  add(questionId: number, image: StoredImage): boolean {
+  /**
+   * Adds a Picture to a Question; false when it already has the most Pictures allowed. `seed` is the one a preview
+   * already used (the new-Question form picks it before the Question exists); otherwise a fresh one.
+   */
+  add(questionId: number, image: StoredImage, seed: number = newPictureSeed()): boolean {
     const { n, next } = this.db
       .prepare("SELECT COUNT(*) AS n, COALESCE(MAX(position), 0) + 1 AS next FROM question_pictures WHERE question_id = ?")
       .get(questionId) as { n: number; next: number };
@@ -66,7 +72,7 @@ export class Pictures {
       .prepare(
         "INSERT INTO question_pictures (id, question_id, position, data, type, width, height, seed) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
       )
-      .run(newPictureId(), questionId, next, image.data, image.type, image.width, image.height, newPictureSeed());
+      .run(newPictureId(), questionId, next, image.data, image.type, image.width, image.height, seed);
     return true;
   }
 
