@@ -62,7 +62,7 @@ const en = {
 
   pictures: "Pictures",
   picturesHint: (max: number) =>
-    `Up to ${max} photos. The Presenter Screen arranges them around the question by itself, like prints in a photo book.`,
+    `Up to ${max} Pictures. The Presenter Screen arranges them around the question by itself, like prints in a photo book.`,
   picturesAfterSave: "You can add Pictures once the Question is saved.",
   addPictures: "Add Pictures",
   pictureAlt: (n: number) => `Picture ${n} of this Question`,
@@ -213,7 +213,7 @@ const de: Messages = {
 
   pictures: "Bilder",
   picturesHint: (max) =>
-    `Bis zu ${max} Fotos. Der Präsentationsbildschirm ordnet sie selbst um die Frage an, wie Abzüge in einem Fotobuch.`,
+    `Bis zu ${max} Bilder. Der Präsentationsbildschirm ordnet sie selbst um die Frage an, wie Abzüge in einem Fotobuch.`,
   picturesAfterSave: "Bilder kannst du hinzufügen, sobald die Frage gespeichert ist.",
   addPictures: "Bilder hinzufügen",
   pictureAlt: (n) => `Bild ${n} dieser Frage`,

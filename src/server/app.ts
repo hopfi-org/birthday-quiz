@@ -55,10 +55,10 @@ export function createApp({ db, hub, baseUrl, clientDir, helpDir, now, hostToken
 
   // Picture ids are unguessable and never reused, so the URL can be public and cached forever.
   app.get("/api/pictures/:pictureId", (c) => {
-    const image = pictures.file(c.req.param("pictureId"));
-    if (!image) return c.json({ error: "Not found" }, 404);
-    return c.body(image.data as Uint8Array<ArrayBuffer>, 200, {
-      "content-type": image.type,
+    const picture = pictures.file(c.req.param("pictureId"));
+    if (!picture) return c.json({ error: "Not found" }, 404);
+    return c.body(picture.data as Uint8Array<ArrayBuffer>, 200, {
+      "content-type": picture.type,
       "cache-control": "public, max-age=31536000, immutable",
     });
   });

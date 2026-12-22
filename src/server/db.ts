@@ -1,6 +1,6 @@
 import { randomInt } from "./random.ts";
 import { jpegSize } from "./images.ts";
-import { newPictureSeed } from "./pictures.ts";
+import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -145,12 +145,17 @@ export function openDatabase(path: string): DatabaseSync {
   return db;
 }
 
+/** A layout seed (31-bit, like newPictureSeed) derived from the image bytes. */
+const seedOf = (data: Uint8Array): number => createHash("sha256").update(data).digest().readUInt32BE(0) & 0x7fffffff;
+
 /** Fallback size for a stored image whose JPEG header cannot be read: a common landscape photo. */
 const UNKNOWN_IMAGE_SIZE = { width: 1280, height: 960 };
 
 /**
  * Databases from before several Pictures per Question kept one image in columns of the Question. Each becomes that
  * Question's first Picture, under the same id (so its URL id does not change), and the old columns are dropped.
+ * The seed comes from the image bytes: a Game started before the upgrade holds the same bytes as its Quiz, so both
+ * get the same arrangement.
  */
 function moveImagesToPictures(db: DatabaseSync, questionTable: string, pictureTable: string, key: string): void {
   const columns = db.prepare(`PRAGMA table_info(${questionTable})`).all() as { name: string }[];
@@ -164,7 +169,7 @@ function moveImagesToPictures(db: DatabaseSync, questionTable: string, pictureTa
     );
     for (const r of rows) {
       const { width, height } = jpegSize(r.image) ?? UNKNOWN_IMAGE_SIZE;
-      insert.run(r.image_id, r.id, r.image, r.image_type, width, height, newPictureSeed());
+      insert.run(r.image_id, r.id, r.image, r.image_type, width, height, seedOf(r.image));
     }
     for (const column of ["image", "image_type", "image_id"]) db.exec(`ALTER TABLE ${questionTable} DROP COLUMN ${column}`);
   });

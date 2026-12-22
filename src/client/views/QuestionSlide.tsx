@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { arrangePictures, type PictureShape } from "../photo-book.ts";
+import { arrangePictures, type Box, type PictureShape } from "../photo-book.ts";
 import { useT } from "../i18n.tsx";
 import { OptionBadge } from "./OptionBadge.tsx";
 
@@ -30,7 +30,7 @@ export interface SlideProps {
 export function QuestionSlide({ hint, text, options, pictures, correctIndex, timer, footer }: SlideProps) {
   const t = useT();
   const layout = arrangePictures(pictures);
-  const box = (b: { left: number; top: number; width: number; height: number }) => ({
+  const box = (b: Box) => ({
     left: `${b.left}%`,
     top: `${b.top}%`,
     width: `${b.width}%`,

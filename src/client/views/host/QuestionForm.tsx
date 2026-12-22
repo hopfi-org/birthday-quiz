@@ -125,14 +125,14 @@ export function QuestionForm(props: {
       <figure class="slide-preview" data-testid="preview">
         <figcaption>{t.presenterPreview}</figcaption>
         <div aria-hidden="true" data-theme="dark">
-        <QuestionSlide
-          hint={t.questionOf(props.position, props.count)}
-          text={text}
-          options={kind === "true_false" ? [t.trueLabel, t.falseLabel] : options}
-          pictures={props.pictures?.pictures ?? []}
-          timer={<p class="countdown">{timeLimitSeconds}s</p>}
-          footer={<p class="answered">{t.answeredCount(0)}</p>}
-        />
+          <QuestionSlide
+            hint={t.questionOf(props.position, props.count)}
+            text={text}
+            options={kind === "true_false" ? [t.trueLabel, t.falseLabel] : options}
+            pictures={props.pictures?.pictures ?? []}
+            timer={<p class="countdown">{timeLimitSeconds}s</p>}
+            footer={<p class="answered">{t.answeredCount(0)}</p>}
+          />
         </div>
       </figure>
       <button type="submit">{props.submitLabel}</button>
@@ -172,18 +172,7 @@ function Pictures({ controls }: { controls?: PictureControls }) {
     <fieldset class="pictures">
       <legend>{t.pictures}</legend>
       <p class="hint">{t.picturesHint(MAX_PICTURES)}</p>
-      {pictures.length > 0 && (
-        <ul class="picture-list">
-          {pictures.map((p, i) => (
-            <li key={p.id}>
-              <img src={p.url} alt={t.pictureAlt(i + 1)} class="thumb" />
-              <button type="button" aria-label={t.removePicture(i + 1)} onClick={() => void onRemove(p.id)}>
-                ✕
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <PictureThumbs pictures={pictures} onRemove={onRemove} />
       <label>
         {t.addPictures}
         <input
@@ -205,5 +194,25 @@ function Pictures({ controls }: { controls?: PictureControls }) {
         </p>
       )}
     </fieldset>
+  );
+}
+
+/** Thumbnails of a Question's Pictures, in their order; with `onRemove`, each gets its own remove button. */
+export function PictureThumbs({ pictures, onRemove }: { pictures: PictureData[]; onRemove?: (pictureId: string) => void }) {
+  const t = useT();
+  if (pictures.length === 0) return null;
+  return (
+    <ul class="picture-list">
+      {pictures.map((p, i) => (
+        <li key={p.id}>
+          <img src={p.url} alt={t.pictureAlt(i + 1)} class="thumb" />
+          {onRemove && (
+            <button type="button" aria-label={t.removePicture(i + 1)} onClick={() => onRemove(p.id)}>
+              ✕
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

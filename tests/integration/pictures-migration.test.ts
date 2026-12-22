@@ -80,6 +80,19 @@ describe("Migration to Picture tables", () => {
     db.close();
   });
 
+  it("gives a Game started before the upgrade the same arrangement as its Quiz", async () => {
+    const { path } = await oldDatabase();
+    const old = new DatabaseSync(path);
+    old.exec("UPDATE game_questions SET image = (SELECT image FROM questions WHERE image_id = 'quizimage1')");
+    old.close();
+    const db = openDatabase(path);
+    db.exec("UPDATE games SET status = 'running', phase = 'question', position = 1, question_opened_at = 0 WHERE id = 'g1'");
+    const inQuiz = new Questions(db).list("q1")[0].pictures[0];
+    const inGame = new Play(db).state("g1").question!.pictures[0];
+    expect(inGame.seed).toBe(inQuiz.seed);
+    db.close();
+  });
+
   it("drops the old image columns, and opening again changes nothing", async () => {
     const { path } = await oldDatabase();
     openDatabase(path).close();

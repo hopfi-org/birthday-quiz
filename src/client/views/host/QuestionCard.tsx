@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import { api, type QuestionData } from "../../api.ts";
 import { useT } from "../../i18n.tsx";
-import { QuestionForm } from "./QuestionForm.tsx";
+import { PictureThumbs, QuestionForm } from "./QuestionForm.tsx";
 
 interface Props {
   question: QuestionData;
@@ -54,15 +54,7 @@ export function QuestionCard({ question, quizId, run, canMoveUp, canMoveDown, on
 
   return (
     <article class="question">
-      {question.pictures.length > 0 && (
-        <ul class="picture-list">
-          {question.pictures.map((p, i) => (
-            <li key={p.id}>
-              <img src={p.url} alt={t.pictureAlt(i + 1)} class="thumb" />
-            </li>
-          ))}
-        </ul>
-      )}
+      <PictureThumbs pictures={question.pictures} />
       <h3>{question.text}</h3>
       <ul>
         {question.options.map((o, i) => (
