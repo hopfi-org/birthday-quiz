@@ -1,4 +1,6 @@
 import { randomInt } from "./random.ts";
+import { jpegSize } from "./images.ts";
+import { newPictureSeed } from "./pictures.ts";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -29,10 +31,7 @@ export function openDatabase(path: string): DatabaseSync {
       text TEXT NOT NULL,
       options TEXT NOT NULL,
       correct_index INTEGER NOT NULL,
-      time_limit_seconds INTEGER NOT NULL DEFAULT 20,
-      image BLOB,
-      image_type TEXT,
-      image_id TEXT
+      time_limit_seconds INTEGER NOT NULL DEFAULT 20
     );
     CREATE INDEX IF NOT EXISTS questions_by_quiz ON questions (quiz_id, position);
     -- Host-authored Aliases of a Quiz (edited in the Quiz editor); copied into each Game.
@@ -59,12 +58,32 @@ export function openDatabase(path: string): DatabaseSync {
       text TEXT NOT NULL,
       options TEXT NOT NULL,
       correct_index INTEGER NOT NULL,
-      time_limit_seconds INTEGER NOT NULL,
-      image BLOB,
-      image_type TEXT,
-      image_id TEXT
+      time_limit_seconds INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS game_questions_by_game ON game_questions (game_id, position);
+    -- Pictures of a Question (up to 4, in upload order), and the Game's copies. The id is the public, unguessable URL part.
+    CREATE TABLE IF NOT EXISTS question_pictures (
+      id TEXT PRIMARY KEY,
+      question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+      position INTEGER NOT NULL,
+      data BLOB NOT NULL,
+      type TEXT NOT NULL,
+      width INTEGER NOT NULL,
+      height INTEGER NOT NULL,
+      seed INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS question_pictures_by_question ON question_pictures (question_id, position);
+    CREATE TABLE IF NOT EXISTS game_question_pictures (
+      id TEXT PRIMARY KEY,
+      game_question_id INTEGER NOT NULL REFERENCES game_questions(id) ON DELETE CASCADE,
+      position INTEGER NOT NULL,
+      data BLOB NOT NULL,
+      type TEXT NOT NULL,
+      width INTEGER NOT NULL,
+      height INTEGER NOT NULL,
+      seed INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS game_question_pictures_by_question ON game_question_pictures (game_question_id, position);
     CREATE TABLE IF NOT EXISTS game_aliases (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
@@ -100,6 +119,8 @@ export function openDatabase(path: string): DatabaseSync {
       last_used_at INTEGER
     );
   `);
+  moveImagesToPictures(db, "questions", "question_pictures", "question_id");
+  moveImagesToPictures(db, "game_questions", "game_question_pictures", "game_question_id");
   // Play state of a Game, added after the first release: databases created earlier get the columns here.
   // Host tokens expire after an idle time (epoch ms of the last use; NULL on rows from before, see Quizzes).
   addColumn(db, "host_sessions", "last_used_at", "INTEGER");
@@ -122,6 +143,31 @@ export function openDatabase(path: string): DatabaseSync {
   const uncoded = db.prepare("SELECT id FROM games WHERE join_code IS NULL AND status != 'finished'").all() as { id: string }[];
   for (const { id } of uncoded) db.prepare("UPDATE games SET join_code = ? WHERE id = ?").run(freeJoinCode(db), id);
   return db;
+}
+
+/** Fallback size for a stored image whose JPEG header cannot be read: a common landscape photo. */
+const UNKNOWN_IMAGE_SIZE = { width: 1280, height: 960 };
+
+/**
+ * Databases from before several Pictures per Question kept one image in columns of the Question. Each becomes that
+ * Question's first Picture, under the same id (so its URL id does not change), and the old columns are dropped.
+ */
+function moveImagesToPictures(db: DatabaseSync, questionTable: string, pictureTable: string, key: string): void {
+  const columns = db.prepare(`PRAGMA table_info(${questionTable})`).all() as { name: string }[];
+  if (!columns.some((c) => c.name === "image_id")) return;
+  inTransaction(db, () => {
+    const rows = db
+      .prepare(`SELECT id, image, image_type, image_id FROM ${questionTable} WHERE image_id IS NOT NULL AND image IS NOT NULL`)
+      .all() as { id: number; image: Uint8Array; image_type: string; image_id: string }[];
+    const insert = db.prepare(
+      `INSERT INTO ${pictureTable} (id, ${key}, position, data, type, width, height, seed) VALUES (?, ?, 1, ?, ?, ?, ?, ?)`,
+    );
+    for (const r of rows) {
+      const { width, height } = jpegSize(r.image) ?? UNKNOWN_IMAGE_SIZE;
+      insert.run(r.image_id, r.id, r.image, r.image_type, width, height, newPictureSeed());
+    }
+    for (const column of ["image", "image_type", "image_id"]) db.exec(`ALTER TABLE ${questionTable} DROP COLUMN ${column}`);
+  });
 }
 
 function addColumn(db: DatabaseSync, table: string, column: string, definition: string): void {

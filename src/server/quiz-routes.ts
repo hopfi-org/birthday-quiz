@@ -5,6 +5,7 @@ import { isLanguage, requestLanguage } from "./language.ts";
 import { type Messages, messages } from "./messages.ts";
 import { MAX_UPLOAD_BYTES, processImage } from "./images.ts";
 import type { Games } from "./games.ts";
+import { MAX_PICTURES_PER_QUESTION } from "./pictures.ts";
 import { Questions, type QuestionInput, TRUE_FALSE_OPTIONS } from "./questions.ts";
 import type { Quizzes } from "./quizzes.ts";
 
@@ -203,24 +204,31 @@ export function quizRoutes(quizzes: Quizzes, questions: Questions, games: Games)
       : c.json({ error: quizMessages(c).notFound }, 404),
   );
 
-  routes.put(
-    "/:id/questions/:questionId/image",
+  routes.post(
+    "/:id/questions/:questionId/pictures",
     bodyLimit({
       maxSize: MAX_UPLOAD_BYTES,
       onError: (c) => c.json({ error: quizMessages(c).imageTooLarge(MAX_UPLOAD_BYTES / 1024 / 1024) }, 413),
     }),
     async (c) => {
+      const quizId = c.req.param("id");
       const questionId = Number(c.req.param("questionId"));
-      if (!questions.get(c.req.param("id"), questionId)) return c.json({ error: quizMessages(c).notFound }, 404);
+      const m = quizMessages(c);
+      const question = questions.get(quizId, questionId);
+      if (!question) return c.json({ error: m.notFound }, 404);
+      // Checked before decoding, so a full Question costs no image work; addPicture checks again.
+      if (question.pictures.length >= MAX_PICTURES_PER_QUESTION)
+        return c.json({ error: m.tooManyPictures(MAX_PICTURES_PER_QUESTION) }, 400);
       const image = await processImage(Buffer.from(await c.req.arrayBuffer())).catch(() => undefined);
-      if (!image) return c.json({ error: quizMessages(c).badImage }, 400);
-      const updated = questions.setImage(c.req.param("id"), questionId, image);
-      return updated ? c.json(updated) : c.json({ error: quizMessages(c).notFound }, 404);
+      if (!image) return c.json({ error: m.badImage }, 400);
+      const updated = questions.addPicture(quizId, questionId, image);
+      if (updated === "full") return c.json({ error: m.tooManyPictures(MAX_PICTURES_PER_QUESTION) }, 400);
+      return updated ? c.json(updated, 201) : c.json({ error: m.notFound }, 404);
     },
   );
 
-  routes.delete("/:id/questions/:questionId/image", (c) =>
-    questions.clearImage(c.req.param("id"), Number(c.req.param("questionId")))
+  routes.delete("/:id/questions/:questionId/pictures/:pictureId", (c) =>
+    questions.removePicture(c.req.param("id"), Number(c.req.param("questionId")), c.req.param("pictureId"))
       ? c.body(null, 204)
       : c.json({ error: quizMessages(c).notFound }, 404),
   );

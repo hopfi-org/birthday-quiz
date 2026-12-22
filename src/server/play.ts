@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { inTransaction } from "./db.ts";
 import type { Language } from "./language.ts";
 import { messages } from "./messages.ts";
+import { type Picture, Pictures } from "./pictures.ts";
 
 export type Phase = "lobby" | "question" | "closed" | "revealed" | "leaderboard" | "finished";
 
@@ -36,7 +37,8 @@ export interface PlayState {
   question: {
     text: string;
     options: string[];
-    imageUrl: string | null;
+    /** Empty for an Ad Hoc Question. */
+    pictures: Picture[];
     timeLimitSeconds: number;
     openedAt: number;
     /** Only from the reveal on. */
@@ -84,7 +86,6 @@ interface QuestionRow {
   options: string;
   correct_index: number;
   time_limit_seconds: number;
-  image_id: string | null;
 }
 
 const NEXT: Record<Phase, Phase | undefined> = {
@@ -100,10 +101,12 @@ const NEXT: Record<Phase, Phase | undefined> = {
 export class Play {
   private db: DatabaseSync;
   private now: () => number;
+  private pictures: Pictures;
 
   constructor(db: DatabaseSync, now: () => number = Date.now) {
     this.db = db;
     this.now = now;
+    this.pictures = new Pictures(db);
   }
 
   private game(gameId: string): GameRow {
@@ -121,7 +124,7 @@ export class Play {
   private question(gameId: string, position: number): QuestionRow | undefined {
     return this.db
       .prepare(
-        `SELECT id, kind, text, options, correct_index, time_limit_seconds, image_id
+        `SELECT id, kind, text, options, correct_index, time_limit_seconds
          FROM game_questions WHERE game_id = ? AND position = ?`,
       )
       .get(gameId, position) as QuestionRow | undefined;
@@ -252,7 +255,7 @@ export class Play {
           ? {
               text: question.text,
               options: this.optionsOf(question, game.language),
-              imageUrl: question.image_id ? `/api/images/${question.image_id}` : null,
+              pictures: this.pictures.of("game_question", question.id),
               timeLimitSeconds: question.time_limit_seconds,
               openedAt: game.question_opened_at!,
               ...(revealed ? { correctIndex: question.correct_index } : {}),

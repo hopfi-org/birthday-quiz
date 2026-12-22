@@ -160,6 +160,8 @@ export function QuizEditor({ quizId, onLanguage }: { quizId: string; onLanguage:
               onMove={(by) => move(i, by)}
               onChange={(updated) => replaceQuestions(quiz.questions.map((x) => (x.id === updated.id ? updated : x)))}
               onDelete={() => replaceQuestions(quiz.questions.filter((x) => x.id !== q.id))}
+              position={i + 1}
+              count={quiz.questions.length}
             />
           </li>
         ))}
@@ -170,6 +172,8 @@ export function QuizEditor({ quizId, onLanguage }: { quizId: string; onLanguage:
           <h3>{t.newQuestion}</h3>
           <QuestionForm
             submitLabel={t.addQuestion}
+            position={quiz.questions.length + 1}
+            count={quiz.questions.length + 1}
             onCancel={() => setAdding(false)}
             onSubmit={async (input) => {
               const created = await run((t) => api.addQuestion(quizId, t, input));

@@ -8,6 +8,7 @@ import { GameHub } from "./game-hub.ts";
 import { gameRoutes } from "./game-routes.ts";
 import { Games } from "./games.ts";
 import { isLanguage } from "./language.ts";
+import { Pictures } from "./pictures.ts";
 import { Play } from "./play.ts";
 import { Players } from "./players.ts";
 import { quizRoutes } from "./quiz-routes.ts";
@@ -45,15 +46,16 @@ export function createApp({ db, hub, baseUrl, clientDir, helpDir, now, hostToken
   });
 
   const questions = new Questions(db);
+  const pictures = new Pictures(db);
   const games = new Games(db, baseUrl);
   const quizzes = new Quizzes(db, { now, timeoutMs: hostTokenTimeoutMs });
   setInterval(() => quizzes.purgeExpired(), PURGE_INTERVAL_MS).unref();
   app.route("/api/quizzes", quizRoutes(quizzes, questions, games));
   app.route("/api/games", gameRoutes(games, new Players(db), new GameHub(), quizzes, new Play(db, now), { trustProxy }));
 
-  // Image ids are unguessable and change on every upload, so the URL can be public and cached forever.
-  app.get("/api/images/:imageId", (c) => {
-    const image = questions.image(c.req.param("imageId"));
+  // Picture ids are unguessable and never reused, so the URL can be public and cached forever.
+  app.get("/api/pictures/:pictureId", (c) => {
+    const image = pictures.file(c.req.param("pictureId"));
     if (!image) return c.json({ error: "Not found" }, 404);
     return c.body(image.data as Uint8Array<ArrayBuffer>, 200, {
       "content-type": image.type,

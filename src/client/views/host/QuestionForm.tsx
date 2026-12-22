@@ -1,18 +1,32 @@
 import { useState } from "preact/hooks";
-import type { QuestionData } from "../../api.ts";
+import type { PictureData, QuestionInput as Input } from "../../api.ts";
 import { useT } from "../../i18n.tsx";
-
-type Input = Omit<QuestionData, "id" | "imageUrl">;
+import { QuestionSlide } from "../QuestionSlide.tsx";
 
 const DEFAULT_TIME_LIMIT_SECONDS = 20;
 const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 6;
+/** As on the server (MAX_PICTURES_PER_QUESTION), which refuses a 5th Picture anyway. */
+const MAX_PICTURES = 4;
+
+/** Picture handling of a saved Question: each change is sent at once, apart from saving the form. */
+export interface PictureControls {
+  pictures: PictureData[];
+  /** Uploads one file; false if the server refused it (the editor shows why). */
+  onAdd: (file: File) => Promise<boolean>;
+  onRemove: (pictureId: string) => Promise<void>;
+}
 
 export function QuestionForm(props: {
   initial?: Input;
   submitLabel: string;
   onSubmit: (input: Input) => Promise<void>;
   onCancel?: () => void;
+  /** Absent for a new Question: Pictures can be added once it is saved. */
+  pictures?: PictureControls;
+  /** The Question's place in the Quiz, for the preview ("Question 2 of 5"). */
+  position: number;
+  count: number;
 }) {
   const t = useT();
   const [kind, setKind] = useState<Input["kind"]>(props.initial?.kind ?? "multiple_choice");
@@ -106,6 +120,21 @@ export function QuestionForm(props: {
           required
         />
       </label>
+      <Pictures controls={props.pictures} />
+      {/* Read-only and only for the eye: the form above already says everything it shows. */}
+      <figure class="slide-preview" data-testid="preview">
+        <figcaption>{t.presenterPreview}</figcaption>
+        <div aria-hidden="true" data-theme="dark">
+        <QuestionSlide
+          hint={t.questionOf(props.position, props.count)}
+          text={text}
+          options={kind === "true_false" ? [t.trueLabel, t.falseLabel] : options}
+          pictures={props.pictures?.pictures ?? []}
+          timer={<p class="countdown">{timeLimitSeconds}s</p>}
+          footer={<p class="answered">{t.answeredCount(0)}</p>}
+        />
+        </div>
+      </figure>
       <button type="submit">{props.submitLabel}</button>
       {props.onCancel && (
         <button type="button" onClick={props.onCancel}>
@@ -113,5 +142,68 @@ export function QuestionForm(props: {
         </button>
       )}
     </form>
+  );
+}
+
+/** The Pictures of a saved Question: thumbnails with a remove button each, and a multi-file upload up to the limit. */
+function Pictures({ controls }: { controls?: PictureControls }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState("");
+  if (!controls)
+    return (
+      <fieldset>
+        <legend>{t.pictures}</legend>
+        <p class="hint">{t.picturesAfterSave}</p>
+      </fieldset>
+    );
+  const { pictures, onAdd, onRemove } = controls;
+
+  async function add(files: File[]) {
+    const room = MAX_PICTURES - pictures.length;
+    setRefused(files.length > room ? t.tooManyPictures(MAX_PICTURES) : "");
+    setBusy(true);
+    // One at a time, in the order picked: that is the Pictures' order.
+    for (const file of files.slice(0, room)) if (!(await onAdd(file))) break;
+    setBusy(false);
+  }
+
+  return (
+    <fieldset class="pictures">
+      <legend>{t.pictures}</legend>
+      <p class="hint">{t.picturesHint(MAX_PICTURES)}</p>
+      {pictures.length > 0 && (
+        <ul class="picture-list">
+          {pictures.map((p, i) => (
+            <li key={p.id}>
+              <img src={p.url} alt={t.pictureAlt(i + 1)} class="thumb" />
+              <button type="button" aria-label={t.removePicture(i + 1)} onClick={() => void onRemove(p.id)}>
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <label>
+        {t.addPictures}
+        <input
+          type="file"
+          accept="image/*"
+          multiple
+          disabled={busy || pictures.length >= MAX_PICTURES}
+          onChange={(e) => {
+            const files = [...(e.currentTarget.files ?? [])];
+            e.currentTarget.value = "";
+            if (files.length) void add(files);
+          }}
+        />
+      </label>
+      {busy && <p class="hint">{t.uploadingPictures}</p>}
+      {refused && (
+        <p role="alert" class="error">
+          {refused}
+        </p>
+      )}
+    </fieldset>
   );
 }

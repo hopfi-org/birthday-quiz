@@ -1,0 +1,110 @@
+/*
+ * A Question on the beamer (QuestionSlide): a 16:9 stage, the content column and the Pictures as tilted prints placed
+ * by photo-book.ts. Drawn on the Presenter Screen and, scaled down, as the preview in the Question form. Everything
+ * inside is sized in container units (cqw: 1% of the stage width), so both look the same at any size.
+ */
+.slide {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  container-type: inline-size;
+  color: var(--color-text);
+  text-align: center;
+}
+
+.slide-content {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 1cqw;
+  font-size: 1.5cqw;
+}
+
+.slide-content > * {
+  margin: 0;
+}
+
+.slide .hint {
+  font-size: 1.3cqw;
+  color: var(--color-text-muted);
+}
+
+.slide h1 {
+  font-size: 2.8cqw;
+  font-weight: var(--font-weight-black);
+  overflow-wrap: anywhere;
+}
+
+.slide .countdown {
+  font-size: 2.2cqw;
+}
+
+.slide .choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20cqw), 1fr));
+  gap: 0.8cqw;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  font-size: 1.7cqw;
+}
+
+.slide .choices li {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  padding: 0.5cqw 1cqw;
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
+  background: var(--presenter-tile);
+  border: 0.2cqw solid var(--presenter-tile-edge);
+  border-radius: 0.9cqw;
+}
+
+.slide .choices .correct {
+  color: var(--color-success);
+  border-color: var(--color-success);
+}
+
+.slide .choices .correct strong {
+  margin-left: auto;
+}
+
+/* Wrong options step back without fading: their text stays readable on the beamer. */
+.slide .choices .wrong {
+  color: var(--color-text-muted);
+  background: var(--color-bg);
+  border-style: dashed;
+}
+
+.slide .answered {
+  font-size: 1.3cqw;
+}
+
+/* A print: the Picture inside a white border (its width is set by the layout), softly lifted off the backdrop. */
+.print {
+  position: absolute;
+  box-sizing: border-box;
+  object-fit: cover;
+  background: var(--print-surface);
+  border: 0 solid var(--print-surface);
+  box-shadow: var(--print-shadow);
+}
+
+/* The preview in the Question form: the beamer's dark backdrop, framed like a screen. */
+.slide-preview {
+  margin: var(--space-4) 0;
+}
+
+.slide-preview figcaption {
+  margin-bottom: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.slide-preview .slide {
+  overflow: hidden;
+  background: var(--presenter-backdrop);
+  border-radius: var(--radius-sm);
+}
