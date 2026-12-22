@@ -10,7 +10,7 @@ describe("Alias Sets", () => {
     expect(allgaeu?.name).toBe("Allgäu");
     expect(allgaeu?.aliases).toHaveLength(40);
     expect(allgaeu?.aliases[0]).toEqual({ name: "Kuahglocka Schellerin", icon: "🐄" });
-    expect(allgaeu?.aliases[7]).toEqual({ name: "Oichhörnle", icon: "🐿️" });
+    expect(allgaeu?.aliases[7]).toEqual({ name: "Eich Hörnle", icon: "🐿️" });
     expect(allgaeu?.aliases[34]).toEqual({ name: "Kneipp Storch", icon: "🦶" });
     expect(allgaeu?.aliases[39]).toEqual({ name: "Kaffeekränzle Tante", icon: "☕" });
   });
