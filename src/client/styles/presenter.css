@@ -32,13 +32,28 @@
   font-size: var(--font-size-lg);
 }
 
+.lobby-players h2 {
+  margin: var(--space-3) 0;
+}
+
+/* Lobby: how to join as one large panel (QR code | address and Join Code), the joined Players below. */
+.lobby h1 {
+  margin: var(--space-2) 0;
+}
+
 .join {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-6);
+  gap: var(--space-7);
   justify-content: center;
   align-items: center;
-  margin: var(--space-4) 0;
+  margin: var(--space-3) auto;
+  padding: var(--space-4) var(--space-7);
+  width: fit-content;
+  max-width: 100%;
+  background: var(--presenter-tile);
+  border: 2px solid var(--presenter-tile-edge);
+  border-radius: var(--radius-lg);
 }
 
 .join p {
@@ -48,20 +63,28 @@
 
 /* The QR code needs a light quiet zone around it to scan. */
 .join img {
-  padding: var(--space-2);
+  display: block;
+  margin: 0 auto var(--space-2);
+  padding: var(--space-3);
   background: var(--qr-surface);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
+}
+
+.join-or {
+  max-width: 34rem;
 }
 
 .join-url {
+  font-size: 1.6rem;
   font-weight: var(--font-weight-bold);
   word-break: break-all;
 }
 
 .join .join-code {
   margin-right: -0.3em;
-  font-size: 4rem;
+  font-size: 5rem;
   font-weight: var(--font-weight-black);
+  line-height: 1.1;
   letter-spacing: 0.3em;
   font-variant-numeric: tabular-nums;
 }
@@ -75,12 +98,21 @@
   list-style: none;
 }
 
+/* Each joining Player's Alias pops in (base.css turns animations off under reduced motion). */
 .players li {
   padding: var(--space-2) var(--space-4);
   font-size: 1.5rem;
   background: var(--presenter-tile);
   border: 2px solid var(--presenter-tile-edge);
   border-radius: var(--radius-pill);
+  animation: pop-in var(--duration-slow) cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
 }
 
 /*
@@ -263,4 +295,25 @@
   text-align: center;
   background: var(--color-bg);
   border-top: 1px solid var(--color-border);
+  transition: opacity var(--duration-slow);
+}
+
+/* Out of the audience's sight until the Host moves the mouse; a keyboard user who tabs into it sees it too. */
+.host-controls[data-visible="false"]:not(:focus-within) {
+  opacity: 0;
+}
+
+.host-controls button + button {
+  margin-left: var(--space-3);
+}
+
+/* The keyboard shortcut of an action, inside its button. */
+.host-controls kbd {
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
 }

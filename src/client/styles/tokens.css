@@ -32,6 +32,7 @@
 
   /* Motion (prefers-reduced-motion switches all of it off in base.css) */
   --duration-fast: 150ms;
+  --duration-slow: 400ms;
   /* The Leaderboard's rows slide and Scores count up this long (MOVE_MS in Leaderboard.tsx). */
   --duration-board: 1200ms;
 

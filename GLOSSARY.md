@@ -74,6 +74,10 @@ _Avoid_: Scoreboard, ranking
 How many places a Player rose or fell on the Leaderboard because of the last Question (the most recently revealed one, prepared or Ad Hoc).
 _Avoid_: Round change, delta, trend
 
+**Callout**:
+One of up to two highlights shown with a Leaderboard for the last Question: the **Biggest climber** (the Player whose Movement is the largest rise) and **Most points** (the Player who gained the most points). Any Player can be named, also one outside the top 10 or one who joined late. A Callout is left out when nobody qualifies, as on the first Leaderboard.
+_Avoid_: Award, badge, highlight
+
 **Podium**:
 The top three places of the final Leaderboard, revealed one after another by the Host, third place first. Players with equal Scores share a place.
 _Avoid_: Winners' list, top three
