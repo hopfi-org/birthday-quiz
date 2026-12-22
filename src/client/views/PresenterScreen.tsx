@@ -3,6 +3,7 @@ import { api, ApiError, forgetToken, getToken, type AdvanceOptions, type GameDat
 import { LanguageProvider, messagesFor, useT } from "../i18n.tsx";
 import { useLobby } from "../useLobby.ts";
 import { Countdown } from "./Countdown.tsx";
+import { HostControls, controlsFor } from "./HostControls.tsx";
 import { HostLogin } from "./host/HostLogin.tsx";
 import { Leaderboard } from "./Leaderboard.tsx";
 import { QuestionSlide } from "./QuestionSlide.tsx";
@@ -95,39 +96,15 @@ function Live({ game, token }: { game: GameData; token: string }) {
   }
   if (!lobby) return <main><p>{t.loading}</p></main>;
   const { play } = lobby;
-  const lastQuestion = play.position >= play.questionCount;
   const send = (options: AdvanceOptions = {}) =>
     api.advance(game.id, token, { phase: play.phase, position: play.position }, options).then(
       () => setError(""),
       (err) => setError((err as Error).message),
     );
-  // What the Host can do next. In Ad Hoc mode the Host marks the correct answer instead of just revealing it.
-  const controls: { label: string; options?: AdvanceOptions }[] = [];
-  if (play.adHoc) {
-    if (play.phase === "question") controls.push({ label: t.closeVoting });
-    else if (play.phase === "closed")
-      controls.push({ label: t.trueIsCorrect, options: { correctIndex: 0 } }, { label: t.falseIsCorrect, options: { correctIndex: 1 } });
-    else if (play.phase === "revealed") controls.push({ label: t.showLeaderboard });
-    else if (play.phase === "leaderboard") {
-      if (play.adHocLeft > 0) controls.push({ label: t.nextAdHoc });
-      controls.push({ label: t.backToQuiz, options: { to: "quiz" } });
-    }
-  } else {
-    const label = play.phase === "leaderboard" && lastQuestion ? t.finishGame : t.nextLabel[play.phase];
-    if (label) controls.push({ label });
-    if (play.phase === "leaderboard" && play.adHocLeft > 0) controls.push({ label: t.adHocMode, options: { to: "adhoc" } });
-  }
   return (
     <>
       {play.phase === "lobby" ? <Lobby game={game} players={lobby.players} /> : <Stage game={game} play={play} animateBoard={animateBoard.current} />}
-      <footer class="host-controls">
-        {controls.map((c) => (
-          <button key={c.label} type="button" onClick={() => send(c.options)}>
-            {c.label}
-          </button>
-        ))}
-        {error && <p role="alert" class="error">{error}</p>}
-      </footer>
+      <HostControls controls={controlsFor(play, t)} send={send} error={error} />
     </>
   );
 }
@@ -198,11 +175,11 @@ function Stage({ game, play, animateBoard }: { game: GameData; play: PlayState; 
 function Lobby({ game, players }: { game: GameData; players: { alias: string; icon: string; isTeam: boolean }[] }) {
   const t = useT();
   return (
-    <main class="presenter">
+    <main class="presenter lobby">
       <h1>{game.title}</h1>
       <section class="join">
         <div class="join-qr">
-          <img src={`/api/games/${game.id}/qr.svg`} alt={t.qrAlt} width={240} height={240} />
+          <img src={`/api/games/${game.id}/qr.svg`} alt={t.qrAlt} width={280} height={280} />
           <p>{t.scanToJoin}</p>
         </div>
         <div class="join-or">
@@ -218,7 +195,7 @@ function Lobby({ game, players }: { game: GameData; players: { alias: string; ic
           )}
         </div>
       </section>
-      <section>
+      <section class="lobby-players">
         <h2>
           {t.players} (<span data-testid="player-count">{players.length}</span>)
         </h2>

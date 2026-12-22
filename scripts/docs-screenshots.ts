@@ -188,7 +188,16 @@ async function generate(browser: Browser, language: Language): Promise<void> {
     }
     await page.setViewportSize(PRESENTER);
     await page.getByTestId("player-count").getByText("5").waitFor();
-    await shot(page, "presenter-lobby");
+    // The Host controls hide until the mouse moves: wake them before each Presenter shot, so the guide shows them
+    // with their keyboard shortcuts, whatever the timing.
+    const presenterShot = async (name: string) => {
+      await page.mouse.move(640, 300);
+      await page.mouse.move(650, 310);
+      await page.waitForFunction(() => getComputedStyle(document.querySelector(".host-controls")!).opacity === "1");
+      await shot(page, name);
+    };
+    await page.locator(".players li").last().evaluate((li) => Promise.all(li.getAnimations().map((a) => a.finished)));
+    await presenterShot("presenter-lobby");
 
     // 4. Question 1: open, everyone answers, close, reveal, Leaderboard.
     const [showFirst, closeAnswers, reveal, showBoard, nextQuestion] = demo.labels.next;
@@ -205,7 +214,7 @@ async function generate(browser: Browser, language: Language): Promise<void> {
     }
     await page.getByTestId("answered-count").getByText(/5/).waitFor();
     await page.waitForFunction(() => [...document.querySelectorAll(".print")].every((img) => (img as HTMLImageElement).complete));
-    await shot(page, "presenter-question");
+    await presenterShot("presenter-question");
     await click(closeAnswers);
     await click(reveal);
     await click(showBoard);
@@ -227,11 +236,11 @@ async function generate(browser: Browser, language: Language): Promise<void> {
       }
       await click(showBoard);
       await board.waitFor();
-      if (q === 1) await shot(page, "presenter-leaderboard");
+      if (q === 1) await presenterShot("presenter-leaderboard");
     }
     await click(demo.labels.finish);
     await page.getByTestId("winner").first().waitFor();
-    await shot(page, "presenter-winner");
+    await presenterShot("presenter-winner");
   } finally {
     await app.stop();
     rmSync(dataDir, { recursive: true, force: true });

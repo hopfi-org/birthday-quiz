@@ -84,7 +84,7 @@
   <img src="/help/img/en/player-join.png" alt="The Player View before joining, with the Team checkbox and the join button" width="412">
 
   <h2 id="run">Run the Game</h2>
-  <p>You control the Game with the buttons at the bottom of the Presenter Screen. Each Question goes through the same steps:</p>
+  <p>You control the Game with the buttons at the bottom of the Presenter Screen. They stay out of the audience's sight until you move the mouse, and hide again a few seconds later. Every button also has a keyboard shortcut, shown in the button, so a keyboard or a presenter clicker drives the Game without the mouse. Each Question goes through the same steps:</p>
   <ol>
     <li><em>Show first Question</em> / <em>Next Question</em>: the Question appears on the beamer with a countdown, and on the phones as answer buttons. The screen shows how many Players have answered.</li>
     <li><em>Close answers</em>: stops the voting (you can also wait for the countdown to end).</li>
@@ -92,6 +92,16 @@
     <li><em>Show Leaderboard</em>: the ranking so far.</li>
   </ol>
   <p>After the last Question press <em>Finish Game</em>. A Player's first tap is final; answers cannot be changed.</p>
+  <table>
+    <caption>Keyboard shortcuts on the Presenter Screen</caption>
+    <thead><tr><th>Key</th><th>Action</th></tr></thead>
+    <tbody>
+      <tr><td><kbd>Space</kbd>, <kbd>→</kbd> or a clicker's “next” button (<kbd>Page Down</kbd>)</td><td>The next step: show the Question, close answers or voting, reveal, show the Leaderboard, next Question or Ad Hoc Question, <em>Finish Game</em></td></tr>
+      <tr><td><kbd>A</kbd></td><td><em>Ad Hoc mode</em> (on a Leaderboard)</td></tr>
+      <tr><td><kbd>T</kbd> / <kbd>F</kbd></td><td><em>True is correct</em> / <em>False is correct</em> (after voting on an Ad Hoc Question; never on the “next” keys, so a stray click cannot decide it)</td></tr>
+      <tr><td><kbd>Q</kbd></td><td><em>Back to the Quiz</em> (from an Ad Hoc Leaderboard; also <kbd>Space</kbd> when no Ad Hoc Question is left)</td></tr>
+    </tbody>
+  </table>
   <img src="/help/img/en/presenter-question.png" alt="The Presenter Screen showing a Question with its Pictures arranged photo-book style, the countdown and the options" width="1280">
   <img src="/help/img/en/player-answer.png" alt="The Player View while a Question is open: the header with Alias and Score, and one tile per option, the tapped one marked Your answer" width="412">
 
@@ -100,8 +110,8 @@
   <img src="/help/img/en/player-result.png" alt="The Player View after the answer was revealed: Correct, plus 1000 points, up 1 place to rank 3, and the correct answer" width="412">
 
   <h2 id="leaderboard">Leaderboard</h2>
-  <p>After each Question, <em>Show Leaderboard</em> ranks the Players by Score. Teams are marked, and Players with the same Score share a rank; the top three are marked gold, silver and bronze. Each row shows the Movement (<em>▲2</em> rose two places, <em>▼1</em> fell one, <em>—</em> unchanged, <em>★</em> on the first Leaderboard) and the points gained in the last Question, Ad Hoc Questions included. The Leaderboard opens in the previous order; after a moment the points fly into the Scores and the rows move to their new places. A reload shows the result without the animation, and so does a device set to reduce motion. Below the top 10, the callouts name the <em>Biggest climber</em> and who scored the <em>Most points</em> in the last Question.</p>
-  <img src="/help/img/en/presenter-leaderboard.png" alt="The Presenter Screen showing the Leaderboard after the second Question, with Movement, points gained and the callouts Biggest climber and Most points" width="1280">
+  <p>After each Question, <em>Show Leaderboard</em> ranks the Players by Score. Teams are marked, and Players with the same Score share a rank; the top three are marked gold, silver and bronze. Each row shows the Movement (<em>▲2</em> rose two places, <em>▼1</em> fell one, <em>—</em> unchanged, <em>★</em> on the first Leaderboard) and the points gained in the last Question, Ad Hoc Questions included. The Leaderboard opens in the previous order; after a moment the points fly into the Scores and the rows move to their new places. A reload shows the result without the animation, and so does a device set to reduce motion. Below the top 10, the Callouts name the <em>Biggest climber</em> and who scored the <em>Most points</em> in the last Question.</p>
+  <img src="/help/img/en/presenter-leaderboard.png" alt="The Presenter Screen showing the Leaderboard after the second Question, with Movement, points gained and the Callouts Biggest climber and Most points" width="1280">
 
   <h2 id="winner">The winner</h2>
   <p>When you finish the Game, the Presenter Screen announces the winner, and the final Leaderboard stays on screen. Players with the same top Score win together (<em>Co-winners</em>); nobody wins with 0 points. The phones show each Player's final rank. A finished Game is read-only.</p>
