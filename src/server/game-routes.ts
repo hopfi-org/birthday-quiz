@@ -4,7 +4,7 @@ import { requestLanguage } from "./language.ts";
 import { type Messages, messages } from "./messages.ts";
 import type { GameHub } from "./game-hub.ts";
 import type { Games } from "./games.ts";
-import type { AdvanceOptions, Phase, Play } from "./play.ts";
+import type { AdvanceOptions, Phase, Play, Seen } from "./play.ts";
 import type { Players } from "./players.ts";
 import type { Quizzes } from "./quizzes.ts";
 import { AttemptLimiter } from "./attempt-limiter.ts";
@@ -109,9 +109,12 @@ export function gameRoutes(
     if (!token || !quizzes.tokenOpens(game.quizId, token)) return c.json({ error: gameMessages(c).hostPasswordRequired }, 401);
     // The phase the Host's screen showed: a repeated click or a second Presenter tab must not skip a phase.
     const body = (await c.req.json().catch(() => null)) as
-      | { phase?: Phase; position?: number; to?: AdvanceOptions["to"]; correctIndex?: number }
+      | { phase?: Phase; position?: number; podiumRevealed?: number; to?: AdvanceOptions["to"]; correctIndex?: number }
       | null;
-    const seen = body && typeof body.phase === "string" && typeof body.position === "number" ? { phase: body.phase, position: body.position } : undefined;
+    const seen: Seen | undefined =
+      body && typeof body.phase === "string" && typeof body.position === "number"
+        ? { phase: body.phase, position: body.position, ...(typeof body.podiumRevealed === "number" ? { podiumRevealed: body.podiumRevealed } : {}) }
+        : undefined;
     const state = play.advance(game.id, seen, { to: body?.to, correctIndex: body?.correctIndex });
     if (state === "over") return c.json({ error: gameMessages(c).gameOver }, 409);
     if (state === "invalid") return c.json({ error: gameMessages(c).gameCannotDoThat }, 400);

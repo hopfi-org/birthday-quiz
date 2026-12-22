@@ -266,31 +266,169 @@
   color: var(--color-text-muted);
 }
 
-.winners {
-  margin: var(--space-4) 0 var(--space-6);
+/*
+ * The final screen: the Podium over a collage of the Quiz's Pictures, everyone else below it. The collage is a 16:9
+ * stage covering the whole screen (cropped at the sides or the top and bottom), under a veil.
+ */
+.collage {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 0;
+  width: max(100vw, 100vh * 16 / 9);
+  aspect-ratio: 16 / 9;
+  container-type: inline-size;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 
-.winners ul {
-  padding: 0;
-  list-style: none;
-  font-size: 2.4rem;
+.collage::after {
+  position: absolute;
+  inset: -50vmax;
+  content: "";
+  background: var(--collage-veil);
+}
+
+.finale {
+  position: relative;
+  z-index: 1;
+}
+
+.podium {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: center;
+  align-items: flex-end;
+  margin: var(--space-4) auto var(--space-5);
+}
+
+.podium-step {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 18rem;
+}
+
+.podium-block {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 3rem;
+  font-weight: var(--font-weight-black);
+  background: var(--presenter-tile);
+  border: 2px solid var(--presenter-tile-edge);
+  border-top: 8px solid;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+.place-1 .podium-block {
+  height: 8rem;
+  color: var(--medal-gold);
+}
+
+.place-2 .podium-block {
+  height: 5.5rem;
+  color: var(--medal-silver);
+}
+
+.place-3 .podium-block {
+  height: 3.5rem;
+  color: var(--medal-bronze);
+}
+
+/* An empty place (a tie took it), once the reveal has passed it, is a bare step. */
+.podium-step[data-empty="true"] .podium-block {
+  opacity: 0.5;
+}
+
+.podium-hidden {
+  margin: 0 0 var(--space-3);
+  font-size: 4rem;
+  font-weight: var(--font-weight-black);
+  color: var(--color-text-muted);
+}
+
+.podium-players {
+  margin-bottom: var(--space-3);
+}
+
+.podium-caption {
+  margin: 0;
+  font-size: var(--font-size-lg);
   font-weight: var(--font-weight-bold);
 }
 
-.winners li {
-  padding: var(--space-1) 0;
+.place-1 .podium-caption {
+  color: var(--medal-gold);
 }
 
-.winners .score {
-  margin-left: var(--space-4);
+.podium-players ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.podium-players li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-1) 0;
+  font-size: 1.5rem;
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.place-1 .podium-players li {
+  font-size: 1.9rem;
+}
+
+.podium-icon {
+  font-size: 3rem;
+  line-height: 1.1;
+}
+
+.podium-players .score {
+  font-size: var(--font-size-lg);
+  font-weight: normal;
   font-variant-numeric: tabular-nums;
 }
 
+/* A place the Host just revealed rises onto its step (base.css turns animations off under reduced motion). */
+.podium-players.rise {
+  animation: rise var(--duration-board) cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(3rem) scale(0.6);
+  }
+}
+
+/* Everyone else: compact rows, in two columns when there are many. */
+.finale-rest .leaderboard {
+  max-width: 36rem;
+  font-size: 1.2rem;
+}
+
+.finale-rest.two-columns .leaderboard {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: var(--space-4);
+  max-width: 64rem;
+}
+
+.finale-rest .leaderboard li {
+  margin: var(--space-1) 0;
+}
+
+/* Above every screen's content, the final screen's included (it is lifted over its collage). */
 .host-controls {
   position: fixed;
   right: 0;
   bottom: 0;
   left: 0;
+  z-index: 2;
   padding: var(--space-3);
   text-align: center;
   background: var(--color-bg);

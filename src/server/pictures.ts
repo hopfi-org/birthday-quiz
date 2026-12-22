@@ -4,6 +4,8 @@ import { randomHex, randomInt } from "./random.ts";
 
 /** How many Pictures a Question can have. */
 export const MAX_PICTURES_PER_QUESTION = 4;
+/** How many Pictures the collage behind the Podium holds. */
+export const MAX_COLLAGE_PICTURES = 12;
 
 /**
  * A Picture as the screens see it. `seed` picks its tilt and place in the photo-book layout; the Game copy keeps it,
@@ -92,6 +94,23 @@ export class Pictures {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const r of rows) insert.run(newPictureId(), gameQuestionId, r.position, r.data, r.type, r.width, r.height, r.seed);
+  }
+
+  /**
+   * The Pictures of a Game's collage, behind the Podium: the first Picture of each Question in Quiz order, then the
+   * second of each, and so on, up to MAX_COLLAGE_PICTURES. Ad Hoc slots have none. Always the same for a Game.
+   */
+  collage(gameId: string): Picture[] {
+    const rows = this.db
+      .prepare(
+        `SELECT p.id, p.width, p.height, p.seed,
+                ROW_NUMBER() OVER (PARTITION BY p.game_question_id ORDER BY p.position, p.rowid) AS nth
+         FROM game_question_pictures p JOIN game_questions q ON q.id = p.game_question_id
+         WHERE q.game_id = ? AND q.position > 0
+         ORDER BY nth, q.position LIMIT ?`,
+      )
+      .all(gameId, MAX_COLLAGE_PICTURES) as unknown as Row[];
+    return rows.map(toPicture);
   }
 
   /** The stored bytes of any Picture, Quiz or Game, by its public id. */

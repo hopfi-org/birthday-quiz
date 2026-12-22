@@ -82,6 +82,8 @@
   --medal-silver: #d3d9e6;
   --medal-bronze: #e9a46c;
   --presenter-highlight: #4b3f99;
+  /* Laid over the collage behind the Podium: the Pictures stay recognisable, the Podium and text stay readable. */
+  --collage-veil: rgb(18 20 31 / 0.7);
 
   /* Movement on the Leaderboard and the Player View (both dark): rose green, fell red. */
   --movement-up: #7ee0a1;

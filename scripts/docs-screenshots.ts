@@ -28,7 +28,7 @@ interface Demo {
   questions: { text: string; options: string[]; correctIndex: number; kind?: "true_false"; pictures?: boolean }[];
   /** Which option each of the 5 Players picks, per Question. */
   picks: number[][];
-  labels: { createQuiz: string; addQuestion: string; startGame: string; join: string; next: string[]; finish: string; leaderboard: string };
+  labels: { createQuiz: string; addQuestion: string; startGame: string; join: string; next: string[]; finish: string; leaderboard: string; podium: string; reveal: RegExp };
 }
 
 const DEMOS: Record<Language, Demo> = {
@@ -49,7 +49,7 @@ const DEMOS: Record<Language, Demo> = {
     picks: [[0, 0, 0], [0, 1, 1], [0, 1, 0], [1, 1, 1], [2, 0, 0]],
     labels: {
       createQuiz: "Create Quiz", addQuestion: "Add Question", startGame: "Start Game", join: "Join the Game",
-      next: ["Show first Question", "Close answers", "Reveal answer", "Show Leaderboard", "Next Question"], finish: "Finish Game", leaderboard: "Leaderboard",
+      next: ["Show first Question", "Close answers", "Reveal answer", "Show Leaderboard", "Next Question"], finish: "Finish Game", leaderboard: "Leaderboard", podium: "Podium", reveal: /^Reveal/,
     },
   },
   de: {
@@ -69,7 +69,7 @@ const DEMOS: Record<Language, Demo> = {
     picks: [[0, 0, 0], [0, 1, 1], [0, 1, 0], [1, 1, 1], [2, 0, 0]],
     labels: {
       createQuiz: "Quiz erstellen", addQuestion: "Frage hinzufügen", startGame: "Spiel starten", join: "Dem Spiel beitreten",
-      next: ["Erste Frage zeigen", "Antworten schließen", "Antwort aufdecken", "Rangliste zeigen", "Nächste Frage"], finish: "Spiel beenden", leaderboard: "Rangliste",
+      next: ["Erste Frage zeigen", "Antworten schließen", "Antwort aufdecken", "Rangliste zeigen", "Nächste Frage"], finish: "Spiel beenden", leaderboard: "Rangliste", podium: "Siegertreppchen", reveal: /aufdecken/,
     },
   },
 };
@@ -221,7 +221,7 @@ async function generate(browser: Browser, language: Language): Promise<void> {
     const board = page.locator('.leaderboard[data-stage="done"]');
     await board.waitFor();
 
-    // 5. The remaining Questions, then the winner screen. After Question 2 the Leaderboard has Movement and callouts:
+    // 5. The remaining Questions, then the final screen. After Question 2 the Leaderboard has Movement and callouts:
     // the fourth Player climbs (the clock is fixed, so every right answer is worth 1000).
     for (const q of [1, 2]) {
       await click(nextQuestion);
@@ -239,8 +239,20 @@ async function generate(browser: Browser, language: Language): Promise<void> {
       if (q === 1) await presenterShot("presenter-leaderboard");
     }
     await click(demo.labels.finish);
-    await page.getByTestId("winner").first().waitFor();
-    await presenterShot("presenter-winner");
+    // The Podium over the collage of the first Question's Pictures. The demo's tie (two Players on 2nd place) leaves
+    // 3rd place empty, so two steps reveal it; the keyboard does it, and the Host controls hide again for the shot.
+    await page.getByRole("region", { name: demo.labels.podium }).waitFor();
+    const revealed = page.locator('.podium-step[data-revealed="true"]');
+    for (const step of [1, 2]) {
+      await page.locator(".host-controls button", { hasText: demo.labels.reveal }).waitFor();
+      await page.keyboard.press("Space");
+      await revealed.nth(step - 1).waitFor();
+    }
+    await page.locator(".host-controls button").waitFor({ state: "detached" });
+    await page.waitForFunction(() => [...document.querySelectorAll(".collage .print")].every((img) => (img as HTMLImageElement).complete));
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".host-controls")!).opacity === "0", undefined, { timeout: 10_000 });
+    await shot(page, "presenter-winner");
   } finally {
     await app.stop();
     rmSync(dataDir, { recursive: true, force: true });

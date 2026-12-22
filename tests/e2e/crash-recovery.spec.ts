@@ -77,7 +77,7 @@ test("a restart mid-Question and mid-Leaderboard resumes the Game with identical
 
     // The Game carries on from there.
     await reopened.getByRole("button", { name: "Finish Game" }).click();
-    await expect(reopened.getByRole("heading", { name: "Final Leaderboard" })).toBeVisible();
+    await expect(reopened.getByRole("region", { name: "Podium" })).toBeVisible();
     await expect(right.getByTestId("my-score")).toHaveText(scores[0]);
   } finally {
     for (const context of contexts) await context.close();

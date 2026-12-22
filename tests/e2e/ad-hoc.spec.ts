@@ -73,11 +73,15 @@ test("a true/false Question and two Ad Hoc Questions, with the Host leaving Ad H
   await presenter.getByRole("button", { name: "Back to the Quiz" }).click();
   await expect(presenter.getByRole("button", { name: "Next Ad Hoc Question" })).toHaveCount(0);
   await presenter.getByRole("button", { name: "Finish Game" }).click();
-  await expect(presenter.getByRole("heading", { name: "Final Leaderboard" })).toBeVisible();
+  await expect(presenter.getByRole("region", { name: "Podium" })).toBeVisible();
   await expect(anna.getByRole("heading", { name: "Game over" })).toBeVisible();
 
   // Anna got the prepared Question and the first Ad Hoc right (2 x 500-1000 points); Ben only the second Ad Hoc.
-  const scores = (await rows.locator(".score").allInnerTexts()).map(Number);
+  await presenter.getByRole("button", { name: "Reveal 2nd place" }).click();
+  await presenter.getByRole("button", { name: "Reveal 1st place" }).click();
+  const scoreOn = (place: number) => presenter.getByTestId(`podium-place-${place}`).locator(".score");
+  await expect(scoreOn(1)).toBeVisible();
+  const scores = [Number(await scoreOn(1).innerText()), Number(await scoreOn(2).innerText())];
   expect(scores[0]).toBeGreaterThan(scores[1]);
   expect(scores[0]).toBeGreaterThanOrEqual(1000); // two correct answers
   expect(scores[1]).toBeGreaterThanOrEqual(500);

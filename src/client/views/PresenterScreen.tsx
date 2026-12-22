@@ -3,6 +3,7 @@ import { api, ApiError, forgetToken, getToken, type AdvanceOptions, type GameDat
 import { LanguageProvider, messagesFor, useT } from "../i18n.tsx";
 import { useLobby } from "../useLobby.ts";
 import { Countdown } from "./Countdown.tsx";
+import { Finale } from "./Finale.tsx";
 import { HostControls, controlsFor } from "./HostControls.tsx";
 import { HostLogin } from "./host/HostLogin.tsx";
 import { Leaderboard } from "./Leaderboard.tsx";
@@ -97,7 +98,7 @@ function Live({ game, token }: { game: GameData; token: string }) {
   if (!lobby) return <main><p>{t.loading}</p></main>;
   const { play } = lobby;
   const send = (options: AdvanceOptions = {}) =>
-    api.advance(game.id, token, { phase: play.phase, position: play.position }, options).then(
+    api.advance(game.id, token, { phase: play.phase, position: play.position, podiumRevealed: play.podium?.revealed ?? 0 }, options).then(
       () => setError(""),
       (err) => setError((err as Error).message),
     );
@@ -115,33 +116,15 @@ const stepOf = (play: PlayState) => `${play.phase}:${play.position}:${play.adHoc
 function Stage({ game, play, animateBoard }: { game: GameData; play: PlayState; animateBoard: boolean }) {
   const t = useT();
   const q = play.question;
-  if (play.phase === "finished" || (play.phase === "leaderboard" && !q)) {
-    const rows = play.leaderboard ?? [];
-    // Tied top Scores share rank 1: all of them win.
-    // Nobody wins before the Game is over, or without a point.
-    const winners = play.phase === "finished" ? rows.filter((r) => r.rank === 1 && r.score > 0) : [];
+  if (play.phase === "finished") return <Finale game={game} play={play} />;
+  if (play.phase === "leaderboard" && !q)
     return (
       <main class="presenter">
         <h1>{game.title}</h1>
-        {winners.length > 0 && (
-          <section class="winners" aria-label={winners.length > 1 ? t.coWinners : t.winner}>
-            <h2>{winners.length > 1 ? t.coWinners : t.winner}</h2>
-            <ul>
-              {winners.map((w) => (
-                <li key={w.alias} data-testid="winner">
-                  <span aria-hidden="true">🏆 {w.icon}</span> {w.alias}
-                  {w.isTeam && <span class="team">{t.team}</span>}
-                  <span class="score">{w.score}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        <h2>{play.phase === "finished" ? t.finalLeaderboard : t.leaderboard}</h2>
-        <Leaderboard rows={rows} />
+        <h2>{t.leaderboard}</h2>
+        <Leaderboard rows={play.leaderboard ?? []} />
       </main>
     );
-  }
   const hint = play.adHoc ? t.adHocOf(play.adHoc.slot, play.adHoc.total) : t.questionOf(play.position, play.questionCount);
   if (play.phase === "leaderboard")
     return (

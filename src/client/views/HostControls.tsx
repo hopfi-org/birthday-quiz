@@ -34,6 +34,11 @@ export function controlsFor(play: PlayState, t: Messages): Control[] {
     }
     return [];
   }
+  // The final screen: one step per Podium place, third place first.
+  if (play.phase === "finished") {
+    const place = play.podium?.places[play.podium.revealed];
+    return place ? [next(t.revealPlace(place.place))] : [];
+  }
   const lastQuestion = play.position >= play.questionCount;
   const label = play.phase === "leaderboard" && lastQuestion ? t.finishGame : t.nextLabel[play.phase];
   const controls = label ? [next(label)] : [];

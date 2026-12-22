@@ -139,6 +139,8 @@ export function openDatabase(path: string): DatabaseSync {
   // Order in which a Game's Questions were revealed (1, 2, …; NULL until then): Ad Hoc slots and prepared Questions
   // interleave, so the Leaderboard needs it to know the last Question. Rankings themselves are derived, never stored.
   addColumn(db, "game_questions", "reveal_order", "INTEGER");
+  // How many Podium places the Host has revealed on the finished Game's final screen (ADR-0001: the Game's position).
+  addColumn(db, "games", "podium_revealed", "INTEGER NOT NULL DEFAULT 0");
   // Join Code: 6 digits, unique among unfinished Games only, so a finished Game's code is free again. Games from before
   // get a code if they are still unfinished; finished ones stay empty.
   addColumn(db, "games", "join_code", "TEXT");

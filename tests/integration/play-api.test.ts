@@ -575,8 +575,10 @@ describe("finishing a Game", () => {
     expect(final.filter((r) => r.rank === 1).map((r) => r.score)).toEqual([1000, 1000]);
   });
 
-  it("is read-only: answers, steps and new Players are refused and nothing changes", async () => {
+  it("is read-only once the Podium is revealed: answers, steps and new Players are refused and nothing changes", async () => {
     const { gameId, host, a, c } = await finishedWithTie();
+    // The only step left on a finished Game: revealing its Podium (here one shared 1st place).
+    expect((await advance(gameId, host)).status).toBe(200);
     const before = await state(gameId);
     expect((await answer(gameId, a, 0)).status).toBe(409);
     expect((await answer(gameId, c, 0)).status).toBe(409);

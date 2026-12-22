@@ -20,8 +20,9 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 /**
  * The Presenter Screen's Leaderboard: the top 10 with rank, Movement, Alias, points gained in the last Question and
  * Score, and the callouts below. `animate`: play the change from the previous Leaderboard once, on mount.
+ * `withCallouts`: false for the rows below the Podium.
  */
-export function Leaderboard({ rows, animate = false }: { rows: LeaderboardRow[]; animate?: boolean }) {
+export function Leaderboard({ rows, animate = false, withCallouts = true }: { rows: LeaderboardRow[]; animate?: boolean; withCallouts?: boolean }) {
   const t = useT();
   const [stage, setStage] = useState<Stage>(() => (animate && !reducedMotion() ? "before" : "done"));
   const list = useRef<HTMLOListElement>(null);
@@ -59,7 +60,7 @@ export function Leaderboard({ rows, animate = false }: { rows: LeaderboardRow[];
     }
   }, [stage]);
 
-  const { climber, mostPoints } = callouts(rows);
+  const { climber, mostPoints } = withCallouts ? callouts(rows) : {};
   return (
     <>
       <ol class="leaderboard" aria-label={t.leaderboard} data-stage={stage} ref={list}>
