@@ -4,8 +4,9 @@ import { createQuizWithQuestion, joinUrlOf } from "./helpers/host.ts";
 test("Aliases authored in the editor are used by joining Players before any built-in name", async ({ browser, page }) => {
   await createQuizWithQuestion(page, "Anna's 40th", "cake1234");
 
+  await page.getByRole("tab", { name: "Aliases" }).click();
   await page.getByLabel("Expected Players").fill("3");
-  await page.getByRole("button", { name: "Save expected Players" }).click();
+  await page.getByLabel("Expected Players").blur();
   await expect(page.getByTestId("alias-count")).toContainText("0 of 3");
 
   for (const [name, icon] of [

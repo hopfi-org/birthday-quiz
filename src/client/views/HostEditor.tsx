@@ -2,17 +2,21 @@ import { useState } from "preact/hooks";
 import type { Language } from "../i18n.tsx";
 import { browserLanguage, LanguageProvider, useT } from "../i18n.tsx";
 import { QuizEditor } from "./host/QuizEditor.tsx";
+import { NewQuiz } from "./host/NewQuiz.tsx";
 import { QuizList } from "./host/QuizList.tsx";
 
 export function HostEditor() {
-  const quizId = location.pathname.split("/")[2];
+  const segment = location.pathname.split("/")[2];
+  // `/host/new` is step 1 of the creation wizard; Quiz ids are hex, so "new" is never one.
+  const creating = segment === "new";
+  const quizId = creating ? undefined : segment;
   // Outside a Quiz (list, create form, login) the editor follows the browser; inside one, the Quiz's Language.
   const [quizLanguage, setQuizLanguage] = useState<Language>();
   return (
     <LanguageProvider language={quizId ? quizLanguage : undefined}>
       <main>
         <Heading language={(quizId ? quizLanguage : undefined) ?? browserLanguage()} />
-        {quizId ? <QuizEditor quizId={quizId} onLanguage={setQuizLanguage} /> : <QuizList />}
+        {creating ? <NewQuiz /> : quizId ? <QuizEditor quizId={quizId} onLanguage={setQuizLanguage} /> : <QuizList />}
       </main>
     </LanguageProvider>
   );

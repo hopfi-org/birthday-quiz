@@ -8,7 +8,8 @@ test("a true/false Question and two Ad Hoc Questions, with the Host leaving Ad H
   await addTrueFalseQuestion(presenter, { text: "Anna was born in spring.", correct: "True" });
   await expect(presenter.locator("article.question")).toContainText("True (correct)");
   await presenter.getByLabel(/Ad Hoc Questions/).fill("3");
-  await presenter.getByRole("button", { name: "Save Ad Hoc count" }).click();
+  await presenter.getByLabel(/Ad Hoc Questions/).blur();
+  await expect(presenter.getByTestId("adhoc-status")).toHaveText("Saved ✓");
   await presenter.reload();
   await expect(presenter.getByLabel(/Ad Hoc Questions/)).toHaveValue("3");
 

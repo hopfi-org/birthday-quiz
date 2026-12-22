@@ -24,12 +24,22 @@ export async function addTrueFalseQuestion(page: Page, q: { text: string; correc
   await page.getByRole("button", { name: "Add Question", exact: true }).last().click();
 }
 
-/** Creates an empty Quiz through the Host editor; leaves the page on the Quiz editor. */
+/**
+ * Creates an empty Quiz through the creation wizard (Basics, then skipping Questions and Aliases, then "Finish,
+ * start later"); leaves the page on the Questions tab of the Quiz editor.
+ */
 export async function createQuiz(page: Page, title: string, password: string) {
   await page.goto("/host");
+  await page.getByRole("link", { name: "New Quiz" }).click();
   await page.getByLabel("Quiz title").fill(title);
   await page.getByLabel("Host password").fill(password);
   await page.getByRole("button", { name: "Create Quiz" }).click();
+  await page.getByRole("heading", { name: "Step 2 of 4: Questions" }).waitFor();
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page.getByRole("heading", { name: "Step 3 of 4: Aliases" }).waitFor();
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page.getByRole("button", { name: "Finish, start later" }).click();
+  await page.getByRole("tab", { name: "Questions", selected: true }).waitFor();
   await page.getByRole("heading", { name: /Questions \(0\)/ }).waitFor();
 }
 

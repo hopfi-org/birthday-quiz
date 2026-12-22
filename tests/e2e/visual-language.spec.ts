@@ -81,7 +81,7 @@ test("prefers-reduced-motion turns transitions off", async ({ page }) => {
   const buttonTransition = () =>
     page.getByRole("button", { name: "Create Quiz" }).evaluate((el) => getComputedStyle(el).transitionDuration);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/host");
+  await page.goto("/host/new");
   expect((await buttonTransition()).split(",").some((d) => parseFloat(d) > 0)).toBe(true);
 
   await page.emulateMedia({ reducedMotion: "reduce" });

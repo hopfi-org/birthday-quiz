@@ -6,7 +6,6 @@ import { PictureThumbs, QuestionForm } from "./QuestionForm.tsx";
 interface Props {
   question: QuestionData;
   quizId: string;
-  token: string;
   run: <T>(call: (token: string) => Promise<T>) => Promise<T | undefined>;
   canMoveUp: boolean;
   canMoveDown: boolean;
