@@ -31,6 +31,30 @@ export interface LeaderboardRow {
   gained: number;
 }
 
+/**
+ * The top three places of the final Leaderboard, revealed by the Host one place at a time, third first. Places follow
+ * the Leaderboard's ranks (ties 1, 1, 3), so a tie leaves the place below it empty; empty places are left out, and
+ * so are Players without a point.
+ */
+export interface Podium {
+  /** The occupied places in reveal order (3rd, 2nd, 1st), each with its Players. */
+  places: { place: number; players: LeaderboardRow[] }[];
+  /** How many of them the Host has revealed. */
+  revealed: number;
+}
+
+export const PODIUM_PLACES = 3;
+
+/** The Podium's places from a final Leaderboard. */
+function podiumPlaces(rows: LeaderboardRow[]): Podium["places"] {
+  const places: Podium["places"] = [];
+  for (let place = PODIUM_PLACES; place >= 1; place--) {
+    const players = rows.filter((r) => r.rank === place && r.score > 0);
+    if (players.length) places.push({ place, players });
+  }
+  return places;
+}
+
 export interface PlayState {
   phase: Phase;
   /** 1-based number of the current Question; 0 in the lobby. */
@@ -55,6 +79,10 @@ export interface PlayState {
   adHocLeft: number;
   /** Only while the Leaderboard is shown, and after the last Question. */
   leaderboard: LeaderboardRow[] | null;
+  /** Only once the Game is finished. */
+  podium: Podium | null;
+  /** The Pictures behind the Podium (Pictures.collage); only once the Game is finished. */
+  collage: Picture[] | null;
 }
 
 export interface PlayerPlay {
@@ -80,7 +108,15 @@ interface GameRow {
   adhoc_total: number;
   adhoc_used: number;
   adhoc_slot: number;
+  podium_revealed: number;
   language: Language;
+}
+
+/** The Game's phase and position as the Host's screen saw them; the Podium reveal step counts on the final screen. */
+export interface Seen {
+  phase: Phase;
+  position: number;
+  podiumRevealed?: number;
 }
 
 /** What the Host can ask `advance` to do besides "the next phase". */
@@ -123,7 +159,7 @@ export class Play {
 
   private game(gameId: string): GameRow {
     return this.db
-      .prepare("SELECT phase, position, question_opened_at, adhoc_total, adhoc_used, adhoc_slot, language FROM games WHERE id = ?")
+      .prepare("SELECT phase, position, question_opened_at, adhoc_total, adhoc_used, adhoc_slot, podium_revealed, language FROM games WHERE id = ?")
       .get(gameId) as unknown as GameRow;
   }
 
@@ -149,12 +185,17 @@ export class Play {
   /**
    * The next phase. Refused (`"over"`, `"invalid"` for a move the Game's phase does not allow, or `"stale"` when the
    * caller saw an older phase, such as a double-click) so that one Host action never moves the Game twice.
-   * Points are added to Scores at the reveal.
+   * Points are added to Scores at the reveal. Once finished, each step reveals the next Podium place.
    */
-  advance(gameId: string, seen?: { phase: Phase; position: number }, options: AdvanceOptions = {}): PlayState | "over" | "stale" | "invalid" {
+  advance(gameId: string, seen?: Seen, options: AdvanceOptions = {}): PlayState | "over" | "stale" | "invalid" {
     const game = this.game(gameId);
     if (seen && (seen.phase !== game.phase || seen.position !== game.position)) return "stale";
-    if (game.phase === "finished") return "over";
+    if (seen?.podiumRevealed !== undefined && seen.podiumRevealed !== game.podium_revealed) return "stale";
+    if (game.phase === "finished") {
+      if (options.to !== undefined || game.podium_revealed >= podiumPlaces(this.leaderboard(gameId)).length) return "over";
+      this.db.prepare("UPDATE games SET podium_revealed = podium_revealed + 1 WHERE id = ?").run(gameId);
+      return this.state(gameId);
+    }
     const inAdHoc = game.adhoc_slot > 0;
     const { to } = options;
     if (to !== undefined && to !== "adhoc" && to !== "quiz") return "invalid";
@@ -284,6 +325,8 @@ export class Play {
       adHoc: game.adhoc_slot > 0 ? { slot: game.adhoc_slot, total: game.adhoc_total } : null,
       adHocLeft: game.adhoc_total - game.adhoc_used,
       leaderboard: game.phase === "leaderboard" || game.phase === "finished" ? this.leaderboard(gameId) : null,
+      podium: game.phase === "finished" ? { places: podiumPlaces(this.leaderboard(gameId)), revealed: game.podium_revealed } : null,
+      collage: game.phase === "finished" ? this.pictures.collage(gameId) : null,
     };
   }
 

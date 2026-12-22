@@ -76,6 +76,14 @@ export interface LeaderboardRow {
   gained: number;
 }
 
+/** The top three places of the final Leaderboard, revealed by the Host third place first (see the server's Podium). */
+export interface Podium {
+  /** The occupied places in reveal order (3rd, 2nd, 1st); a tie leaves the place below it out. */
+  places: { place: number; players: LeaderboardRow[] }[];
+  /** How many of them the Host has revealed. */
+  revealed: number;
+}
+
 export interface PlayState {
   phase: Phase;
   position: number;
@@ -93,6 +101,17 @@ export interface PlayState {
   adHoc: { slot: number; total: number } | null;
   adHocLeft: number;
   leaderboard: LeaderboardRow[] | null;
+  /** Only once the Game is finished. */
+  podium: Podium | null;
+  /** The Pictures behind the Podium (up to 12); only once the Game is finished. */
+  collage: PictureData[] | null;
+}
+
+/** The step the Host's screen showed, so a repeated press never moves the Game twice. */
+export interface Seen {
+  phase: Phase;
+  position: number;
+  podiumRevealed: number;
 }
 
 /** What the Host can ask for besides "the next phase" (see the server's AdvanceOptions). */
@@ -149,7 +168,7 @@ export const api = {
   advance: (
     gameId: string,
     token: string,
-    seen: Pick<PlayState, "phase" | "position">,
+    seen: Seen,
     options: AdvanceOptions = {},
   ) => request<PlayState>("POST", `/api/games/${gameId}/advance`, { token, body: json({ ...seen, ...options }) }),
   answer: (gameId: string, token: string, choiceIndex: number) =>

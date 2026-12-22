@@ -142,6 +142,41 @@ function placeColumn(column: Column, alone: boolean): { index: number; print: Pr
   });
 }
 
+/** A collage print may grow this much beyond its grid cell, so neighbours overlap like prints strewn on a table. */
+const COLLAGE_OVERLAP = 1.12;
+/** How far a collage print's centre may stray from its cell's centre, as a share of the cell. */
+const COLLAGE_JITTER = 0.15;
+
+/** Rows of the collage grid for `count` prints: one row for a few, three for many, so cells stay near 4:3. */
+const collageRows = (count: number) => (count <= 3 ? 1 : count <= 8 ? 2 : 3);
+
+/**
+ * The collage behind the Podium: the Pictures strewn over the whole 16:9 stage, one per cell of a grid (row by row,
+ * a short last row centred), each tilted and nudged by its seed and a little larger than its cell, so they overlap.
+ * Pure and deterministic, like arrangePictures: the same Pictures always give the same collage.
+ */
+export function arrangeCollage(pictures: PictureShape[]): { prints: Print[]; border: number } {
+  const rows = collageRows(pictures.length);
+  const cols = Math.ceil(pictures.length / rows);
+  const [cellWidth, cellHeight] = [W / cols, H / rows];
+  const prints = pictures.map((shape, i) => {
+    const row = Math.floor(i / cols);
+    const inRow = Math.min(cols, pictures.length - row * cols);
+    const rowLeft = (W - inRow * cellWidth) / 2;
+    const sign = random(shape.seed, 2) < 0.5 ? -1 : 1;
+    const rotate = sign * (MIN_TILT + random(shape.seed, 3) * (MAX_TILT - MIN_TILT));
+    const size = fit(shape, rotate, Math.min(cellWidth * COLLAGE_OVERLAP, W - 2 * MARGIN), Math.min(cellHeight * COLLAGE_OVERLAP, H - 2 * MARGIN));
+    const nudge = (salt: number) => (random(shape.seed, salt) - 0.5) * 2 * COLLAGE_JITTER;
+    const cx = rowLeft + cellWidth * ((i % cols) + 0.5 + nudge(6));
+    const cy = cellHeight * (row + 0.5 + nudge(7));
+    // Kept on the stage, tilted footprint included.
+    const x = Math.min(Math.max(cx, MARGIN + size.footWidth / 2), W - MARGIN - size.footWidth / 2);
+    const y = Math.min(Math.max(cy, MARGIN + size.footHeight / 2), H - MARGIN - size.footHeight / 2);
+    return { ...percent(x - size.width / 2, y - size.height / 2, x + size.width / 2, y + size.height / 2), rotate };
+  });
+  return { prints, border: (BORDER / W) * 100 };
+}
+
 /** Arranges up to 4 Pictures around the question text on a 16:9 stage. */
 export function arrangePictures(pictures: PictureShape[]): PhotoBookLayout {
   const layout = columns(pictures);

@@ -51,7 +51,7 @@ _Avoid_: Live question, free question
 ### Play
 
 **Game**:
-One live run of a Quiz at a party, created as a copy of the Quiz, with its own Players, answers and scores. Once finished it is read-only.
+One live run of a Quiz at a party, created as a copy of the Quiz, with its own Players, answers and scores. Once finished it is read-only, apart from the Host revealing its Podium.
 _Avoid_: Session, round, match
 
 **Join Code**:

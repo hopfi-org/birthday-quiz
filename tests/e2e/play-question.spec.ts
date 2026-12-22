@@ -57,9 +57,10 @@ test("a full Question with two Players, from show to Leaderboard", async ({ brow
 
   // Last Question: the Host finishes the Game.
   await presenter.getByRole("button", { name: "Finish Game" }).click();
-  await expect(presenter.getByRole("heading", { name: "Final Leaderboard" })).toBeVisible();
+  await expect(presenter.getByRole("region", { name: "Podium" })).toBeVisible();
   await expect(right.getByRole("heading", { name: "Game over" })).toBeVisible();
-  await expect(presenter.getByTestId("winner")).toHaveCount(1);
+  await presenter.getByRole("button", { name: "Reveal 1st place" }).click();
+  await expect(presenter.getByTestId("podium-place-1")).toHaveAttribute("data-revealed", "true");
   await expect(right.getByText("You won!")).toBeVisible();
   await expect(wrong.getByText("You finished at rank 2")).toBeVisible();
 

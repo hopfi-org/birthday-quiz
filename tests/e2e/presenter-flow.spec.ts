@@ -54,7 +54,12 @@ test("the Host drives a whole Game by keyboard only, with the controls out of si
   await expect(presenter.getByText("Question 1 of 1")).toBeVisible();
   await expect(bar.getByRole("button", { name: /Finish Game/ })).toBeAttached();
   await key("Space");
-  await expect(presenter.getByRole("heading", { name: "Final Leaderboard" })).toBeVisible();
+  await expect(presenter.getByRole("region", { name: "Podium" })).toBeVisible();
+  // The Podium is revealed by keyboard too: one place here, Anna's.
+  await expect(bar.getByRole("button", { name: /Reveal 1st place/ })).toBeAttached();
+  await key("Space");
+  await expect(presenter.getByTestId("podium-place-1")).toHaveAttribute("data-revealed", "true");
+  await expect(bar.getByRole("button")).toHaveCount(0);
 
   // The mouse never moved: the controls stayed hidden the whole Game.
   await expect(bar).toHaveAttribute("data-visible", "false");

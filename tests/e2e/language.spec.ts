@@ -53,7 +53,8 @@ test("a German Quiz runs in German on the Host editor, Presenter Screen and an E
   await expect(page.getByText("✓ Richtig")).toBeVisible();
   await page.getByRole("button", { name: "Rangliste zeigen" }).click();
   await page.getByRole("button", { name: "Spiel beenden" }).click();
-  await expect(page.getByRole("heading", { name: "Endstand" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Siegertreppchen" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "1. Platz aufdecken" })).toBeAttached();
   await expect(phone.getByRole("heading", { name: "Spiel vorbei" })).toBeVisible();
   await expect(phone.getByText("Du hast gewonnen! 🏆")).toBeVisible();
 
