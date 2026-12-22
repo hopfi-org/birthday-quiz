@@ -188,7 +188,9 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
         <p>
           {t.rank} <strong data-testid="rank">{result?.rank ?? "–"}</strong>
         </p>
-        <p class="hint">{t.correctAnswerIs(q.options[q.correctIndex!])}</p>
+        <p class="hint correct-answer">
+          <OptionBadge index={q.correctIndex!} /> {t.correctAnswerIs(q.options[q.correctIndex!])}
+        </p>
       </main>
     );
   }

@@ -33,13 +33,13 @@
   /* Motion (prefers-reduced-motion switches all of it off in base.css) */
   --duration-fast: 150ms;
 
-  /* Focus ring: thick and in a colour that is not the accent, so it stands out from selected states. */
+  /* Focus ring: thick and in a colour that is neither the accent nor a badge, so it stands out from selected states. */
   --focus-width: 3px;
   --focus-offset: 3px;
 
   /*
    * Answer option badges: letter + colour, the same on the Presenter Screen and the Player View in both themes,
-   * so guests can match beamer and phone at a glance. Dark letters on light, saturated fills.
+   * so Players can match beamer and phone at a glance. Dark letters on light, saturated fills.
    */
   --badge-1: #ff8a7a;
   --badge-2: #5cc8ff;
@@ -54,7 +54,7 @@
   --color-surface: #edf0f5;
   --color-text: #1d2433;
   --color-text-muted: #4a5468;
-  --color-border: #bfc6d3;
+  --color-border: #78829a;
   --color-accent: #5b3fd1;
   --color-on-accent: #ffffff;
   --color-link: #4a30c0;
@@ -81,13 +81,13 @@
   --color-surface: #242838;
   --color-text: #f2f3f8;
   --color-text-muted: #b4bacd;
-  --color-border: #3b4158;
+  --color-border: #737c99;
   --color-accent: #a493ff;
   --color-on-accent: #16131f;
   --color-link: #bcb0ff;
   --color-error: #ff9090;
   --color-success: #7ee0a1;
-  --color-focus: #ffd166;
+  --color-focus: #ffffff;
   --shadow-raised: 5px 5px 10px #10121a, -5px -5px 10px #2a2f42;
   --shadow-raised-sm: 3px 3px 6px #10121a, -3px -3px 6px #2a2f42;
   --shadow-pressed: inset 3px 3px 6px #10121a, inset -3px -3px 6px #2a2f42;

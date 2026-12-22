@@ -50,6 +50,16 @@ describe("design tokens", () => {
         .map((p) => `${p.fg} on ${p.bg}: ${p.ratio.toFixed(2)}`);
       expect(failing).toEqual([]);
     });
+
+    // WCAG 1.4.11: the outlines that make buttons, fields and cards recognisable, and the focus ring, need 3:1.
+    it(`keep outlines and the focus ring visible in the ${theme} theme (contrast at least 3:1)`, () => {
+      const tokens = themeTokens(readFileSync(TOKENS, "utf8"), theme);
+      const failing = (["--color-border", "--color-focus"] as const)
+        .flatMap((edge) => ["--color-bg", "--color-surface"].map((bg) => ({ edge, bg, ratio: contrast(resolve(tokens, edge), resolve(tokens, bg)) })))
+        .filter((p) => p.ratio < 3)
+        .map((p) => `${p.edge} on ${p.bg}: ${p.ratio.toFixed(2)}`);
+      expect(failing).toEqual([]);
+    });
   }
 
   it("contrast is computed as WCAG defines it", () => {

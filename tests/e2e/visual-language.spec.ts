@@ -69,11 +69,11 @@ test("keyboard focus shows a clear ring on every view", async ({ page }) => {
     await page.keyboard.press("Tab");
     const ring = await page.evaluate(() => {
       const style = getComputedStyle(document.activeElement!);
-      return { style: style.outlineStyle, width: parseFloat(style.outlineWidth), colour: style.outlineColor, page: getComputedStyle(document.body).backgroundColor };
+      return { style: style.outlineStyle, width: parseFloat(style.outlineWidth), colour: style.outlineColor, pageBackground: getComputedStyle(document.body).backgroundColor };
     });
     expect(ring.style, path).toBe("solid");
     expect(ring.width, path).toBeGreaterThanOrEqual(3);
-    expect(ring.colour, path).not.toBe(ring.page);
+    expect(ring.colour, path).not.toBe(ring.pageBackground);
   }
 });
 
