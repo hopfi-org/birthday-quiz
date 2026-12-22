@@ -1,0 +1,27 @@
+/* Host guide (/help/<language>): light, like the Host editor. */
+.guide {
+  max-width: 50rem;
+  line-height: 1.55;
+}
+
+.guide img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: var(--space-4) 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-raised);
+}
+
+.guide h2 {
+  margin-top: 2.5rem;
+}
+
+.guide-toc {
+  columns: 2;
+}
+
+.guide-lang {
+  text-align: right;
+}

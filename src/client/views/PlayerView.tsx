@@ -3,6 +3,7 @@ import { api, ApiError, forgetPlayerToken, getPlayerToken, savePlayerToken, type
 import { LanguageProvider, messagesFor, useT } from "../i18n.tsx";
 import { useLobby } from "../useLobby.ts";
 import { Countdown } from "./Countdown.tsx";
+import { OptionBadge } from "./OptionBadge.tsx";
 
 export function PlayerView() {
   const gameId = location.pathname.split("/")[2];
@@ -187,7 +188,9 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
         <p>
           {t.rank} <strong data-testid="rank">{result?.rank ?? "–"}</strong>
         </p>
-        <p class="hint">{t.correctAnswerIs(q.options[q.correctIndex!])}</p>
+        <p class="hint correct-answer">
+          <OptionBadge index={q.correctIndex!} /> {t.correctAnswerIs(q.options[q.correctIndex!])}
+        </p>
       </main>
     );
   }
@@ -217,7 +220,8 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
               }
             }}
           >
-            {option}
+            <OptionBadge index={i} />
+            <span>{option}</span>
           </button>
         ))}
       </div>

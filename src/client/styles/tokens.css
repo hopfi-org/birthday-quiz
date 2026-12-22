@@ -1,0 +1,94 @@
+/*
+ * Design tokens: the one place where colours, shadows, radii, spacing and type are written down. Every other
+ * stylesheet uses these custom properties and never a colour of its own (tests/integration/design-tokens.test.ts).
+ *
+ * Themes: `:root` is the light soft UI (Host editor, Host guide); `[data-theme="dark"]` is the dark theme of the
+ * Player View and the Presenter Screen. main.tsx sets data-theme and data-view on <html>.
+ */
+:root {
+  /* Type */
+  --font-sans: ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-size-sm: 0.9rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.3rem;
+  --font-weight-bold: 700;
+  --font-weight-black: 800;
+  --line-height: 1.45;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Motion (prefers-reduced-motion switches all of it off in base.css) */
+  --duration-fast: 150ms;
+
+  /* Focus ring: thick and in a colour that is neither the accent nor a badge, so it stands out from selected states. */
+  --focus-width: 3px;
+  --focus-offset: 3px;
+
+  /*
+   * Answer option badges: letter + colour, the same on the Presenter Screen and the Player View in both themes,
+   * so Players can match beamer and phone at a glance. Dark letters on light, saturated fills.
+   */
+  --badge-1: #ff8a7a;
+  --badge-2: #5cc8ff;
+  --badge-3: #ffd166;
+  --badge-4: #7ee0a1;
+  --badge-5: #c3a6ff;
+  --badge-6: #f78fd0;
+  --color-on-badge: #16131f;
+
+  /* Light soft UI */
+  --color-bg: #e4e8ef;
+  --color-surface: #edf0f5;
+  --color-text: #1d2433;
+  --color-text-muted: #4a5468;
+  --color-border: #78829a;
+  --color-accent: #5b3fd1;
+  --color-on-accent: #ffffff;
+  --color-link: #4a30c0;
+  --color-error: #a3001b;
+  --color-success: #136b2a;
+  --color-focus: #c2410c;
+  --shadow-raised: 5px 5px 10px #b3bac7, -5px -5px 10px #ffffff;
+  --shadow-raised-sm: 3px 3px 6px #b3bac7, -3px -3px 6px #ffffff;
+  --shadow-pressed: inset 3px 3px 6px #b3bac7, inset -3px -3px 6px #ffffff;
+
+  /* Presenter Screen (always dark): festive backdrop, solid tiles, no soft shadows. */
+  --presenter-backdrop:
+    radial-gradient(ellipse at 15% -10%, #3d2c78 0%, transparent 55%),
+    radial-gradient(ellipse at 90% 110%, #6e2952 0%, transparent 50%),
+    radial-gradient(circle at 70% 20%, #1f3b66 0%, transparent 40%),
+    #12141f;
+  --presenter-tile: #232842;
+  --presenter-tile-edge: #3a4166;
+  --qr-surface: #ffffff;
+}
+
+[data-theme="dark"] {
+  --color-bg: #1b1e2a;
+  --color-surface: #242838;
+  --color-text: #f2f3f8;
+  --color-text-muted: #b4bacd;
+  --color-border: #737c99;
+  --color-accent: #a493ff;
+  --color-on-accent: #16131f;
+  --color-link: #bcb0ff;
+  --color-error: #ff9090;
+  --color-success: #7ee0a1;
+  --color-focus: #ffffff;
+  --shadow-raised: 5px 5px 10px #10121a, -5px -5px 10px #2a2f42;
+  --shadow-raised-sm: 3px 3px 6px #10121a, -3px -3px 6px #2a2f42;
+  --shadow-pressed: inset 3px 3px 6px #10121a, inset -3px -3px 6px #2a2f42;
+}
