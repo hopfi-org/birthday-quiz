@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { LeaderboardRow } from "../api.ts";
 import { useT } from "../i18n.tsx";
-import { callouts, LEADERBOARD_SIZE, movement, previousOrder } from "../leaderboard.ts";
+import { callouts, LEADERBOARD_SIZE, movement, previousOrder, previousScore } from "../leaderboard.ts";
 import { MovementBadge } from "./MovementBadge.tsx";
 
 /**
@@ -25,7 +25,7 @@ export function Leaderboard({ rows, animate = false }: { rows: LeaderboardRow[];
   const t = useT();
   const [stage, setStage] = useState<Stage>(() => (animate && !reducedMotion() ? "before" : "done"));
   const list = useRef<HTMLOListElement>(null);
-  const tops = useRef(new Map<string, number>());
+  const rowTopsBefore = useRef(new Map<string, number>());
   const top = rows.slice(0, LEADERBOARD_SIZE);
   const shown = stage === "before" ? previousOrder(top) : top;
 
@@ -34,7 +34,7 @@ export function Leaderboard({ rows, animate = false }: { rows: LeaderboardRow[];
     const timer = setTimeout(() => {
       if (stage === "before") {
         // Remember where each row stands, so the rows can slide from there to their new places.
-        tops.current = new Map([...rowElements(list.current)].map((li) => [li.dataset.alias!, li.getBoundingClientRect().top]));
+        rowTopsBefore.current = new Map([...rowElements(list.current)].map((li) => [li.dataset.alias!, li.getBoundingClientRect().top]));
         setStage("after");
       } else setStage("done");
     }, stage === "before" ? HOLD_MS : MOVE_MS);
@@ -45,7 +45,7 @@ export function Leaderboard({ rows, animate = false }: { rows: LeaderboardRow[];
   useLayoutEffect(() => {
     if (stage !== "after") return;
     const moved = [...rowElements(list.current)].flatMap((li) => {
-      const from = tops.current.get(li.dataset.alias!);
+      const from = rowTopsBefore.current.get(li.dataset.alias!);
       const dy = from === undefined ? 0 : from - li.getBoundingClientRect().top;
       if (!dy) return [];
       li.style.transition = "none";
@@ -83,7 +83,7 @@ export function Leaderboard({ rows, animate = false }: { rows: LeaderboardRow[];
                 )}
               </span>
               <span class="score">
-                {stage === "before" ? r.score - r.gained : stage === "after" ? <CountUp from={r.score - r.gained} to={r.score} /> : r.score}
+                {stage === "before" ? previousScore(r) : stage === "after" ? <CountUp from={previousScore(r)} to={r.score} /> : r.score}
               </span>
             </li>
           );

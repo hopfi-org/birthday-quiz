@@ -306,7 +306,8 @@ export class Play {
          WHERE p.game_id = ? ORDER BY p.score DESC, p.id`,
       )
       .all(last?.id ?? -1, gameId) as { id: number; alias_name: string; alias_icon: string; is_team: number; score: number; gained: number }[];
-    const first = game.position + game.adhoc_used <= 1;
+    // Only one Question revealed so far (finishing leaves position at the last Question): nothing to compare with.
+    const firstLeaderboard = game.position + game.adhoc_used <= 1;
     const rankAmong = (scores: number[], score: number) => 1 + scores.filter((s) => s > score).length;
     const scores = rows.map((r) => r.score);
     const previousScores = rows.map((r) => r.score - r.gained);
@@ -317,7 +318,7 @@ export class Play {
       icon: r.alias_icon,
       isTeam: r.is_team === 1,
       score: r.score,
-      previousRank: first ? null : rankAmong(previousScores, previousScores[i]),
+      previousRank: firstLeaderboard ? null : rankAmong(previousScores, previousScores[i]),
       gained: r.gained,
     }));
   }

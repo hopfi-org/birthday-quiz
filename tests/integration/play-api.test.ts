@@ -280,6 +280,15 @@ describe("Leaderboard", () => {
     expect((await me(gameId, silent)).result).toMatchObject({ rank: 2, previousRank: null });
   });
 
+  it("keeps the first Leaderboard's ★ on the final Leaderboard of a one-Question Game", async () => {
+    const { gameId, host } = await setup(1);
+    const [a] = [await join(gameId), await join(gameId)];
+    await toPhase(gameId, host, ["question"]);
+    await answer(gameId, a, 0);
+    await toPhase(gameId, host, ["closed", "revealed", "leaderboard", "finished"]);
+    expect((await state(gameId)).leaderboard!.map((r) => r.previousRank)).toEqual([null, null]);
+  });
+
   it("ranks equal scores equally", async () => {
     const { gameId, host } = await setup(1);
     const [a, b, c] = [await join(gameId), await join(gameId), await join(gameId)];

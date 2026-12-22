@@ -199,7 +199,6 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
-/* Reduced motion: no animation or transition anywhere in the app. */
 /* Movement (MovementBadge): Leaderboard rows, callouts and the Player's result. */
 .movement {
   font-weight: var(--font-weight-bold);
@@ -215,6 +214,7 @@ button:disabled {
   color: var(--movement-down);
 }
 
+/* Reduced motion: no animation or transition anywhere in the app. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

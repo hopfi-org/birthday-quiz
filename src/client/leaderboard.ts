@@ -4,9 +4,12 @@ import type { LeaderboardRow } from "./api.ts";
 export const LEADERBOARD_SIZE = 10;
 
 /** Places risen (positive) or fallen (negative) because of the last Question; null on the first Leaderboard. */
-export function movement(row: LeaderboardRow): number | null {
-  return row.previousRank === null ? null : row.previousRank - row.rank;
+export function movement({ rank, previousRank }: Pick<LeaderboardRow, "rank" | "previousRank">): number | null {
+  return previousRank === null ? null : previousRank - rank;
 }
+
+/** The Score before the last Question. */
+export const previousScore = (row: LeaderboardRow): number => row.score - row.gained;
 
 export interface Callouts {
   /** Rose the most places in the last Question (at least one). */
@@ -31,6 +34,6 @@ export function callouts(rows: LeaderboardRow[]): Callouts {
 export function previousOrder(rows: LeaderboardRow[]): LeaderboardRow[] {
   return rows
     .map((r, i) => ({ r, i }))
-    .sort((x, y) => y.r.score - y.r.gained - (x.r.score - x.r.gained) || x.i - y.i)
+    .sort((x, y) => previousScore(y.r) - previousScore(x.r) || x.i - y.i)
     .map(({ r }) => r);
 }

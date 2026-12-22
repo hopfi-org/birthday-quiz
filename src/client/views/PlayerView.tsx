@@ -193,6 +193,7 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
         <main class="welcome">
           <h1 data-testid="result">{result?.correct ? t.correct : mine === undefined ? t.tooLate : t.wrong}</h1>
           <p class="result-line">
+            {/* "+850 points · ▲2 → Rank 3"; no Movement after the first Question. */}
             <strong data-testid="points">+{result?.points ?? 0}</strong> {t.pointsWord} ·{" "}
             {result && result.previousRank !== null && (
               <>
