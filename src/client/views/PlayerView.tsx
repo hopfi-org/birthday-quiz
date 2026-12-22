@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { api, ApiError, forgetPlayerToken, getPlayerToken, savePlayerToken, type GameData, type PlayerData } from "../api.ts";
+import { api, ApiError, forgetPlayerToken, getPlayerToken, savePlayerToken, type GameData, type PlayerData, type PlayState } from "../api.ts";
 import { LanguageProvider, messagesFor, useT } from "../i18n.tsx";
 import { useLobby } from "../useLobby.ts";
 import { Countdown } from "./Countdown.tsx";
@@ -152,7 +152,6 @@ function JoinForm({ game, onJoined }: { game: GameData; onJoined: (token: string
 
 /** The joined Player's screen: follows the Game's phases and re-reads its own answer and result on every change. */
 function Playing({ game, initial, token }: { game: GameData; initial: PlayerData; token: string }) {
-  const t = useT();
   const lobby = useLobby(game.id);
   const [player, setPlayer] = useState(initial);
   const [error, setError] = useState("");
@@ -162,6 +161,48 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
     if (key) api.me(game.id, token).then(setPlayer, () => {});
   }, [game.id, token, key]);
 
+  return (
+    <>
+      <PlayerHeader player={player} />
+      <Screen game={game} player={player} token={token} play={play} error={error} setPlayer={setPlayer} setError={setError} />
+    </>
+  );
+}
+
+/** Shown above every screen once a Player has joined: who they are and how they are doing. */
+function PlayerHeader({ player }: { player: PlayerData }) {
+  const t = useT();
+  return (
+    <header class="player-header">
+      <span class="player-header-alias" data-testid="header-alias">
+        <span aria-hidden="true">{player.icon}</span> {player.alias}
+      </span>
+      <span class="player-header-score">
+        {t.scoreWord} <strong data-testid="header-score">{player.score}</strong>
+      </span>
+    </header>
+  );
+}
+
+/** The screen for the Game's current phase, below the header. */
+function Screen({
+  game,
+  player,
+  token,
+  play,
+  error,
+  setPlayer,
+  setError,
+}: {
+  game: GameData;
+  player: PlayerData;
+  token: string;
+  play: PlayState | undefined;
+  error: string;
+  setPlayer: (player: PlayerData) => void;
+  setError: (error: string) => void;
+}) {
+  const t = useT();
   if (!play || play.phase === "lobby") return <Welcome game={game} player={player} />;
   const q = play.question;
   if (play.phase === "finished" || (play.phase === "leaderboard" && !q))
@@ -183,7 +224,7 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
       <main class="welcome">
         <h1 data-testid="result">{result?.correct ? t.correct : mine === undefined ? t.tooLate : t.wrong}</h1>
         <p>
-          <strong data-testid="points">+{result?.points ?? 0}</strong> {t.pointsWord} · {t.scoreWord} {player.score}
+          <strong data-testid="points">+{result?.points ?? 0}</strong> {t.pointsWord}
         </p>
         <p>
           {t.rank} <strong data-testid="rank">{result?.rank ?? "–"}</strong>
@@ -208,6 +249,7 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
             key={i}
             type="button"
             class={mine === i ? "chosen" : ""}
+            aria-pressed={mine === i}
             disabled={mine !== undefined || play.phase !== "question"}
             onClick={async () => {
               // The first tap is final: lock the buttons right away, the server keeps only the first answer.
@@ -221,7 +263,12 @@ function Playing({ game, initial, token }: { game: GameData; initial: PlayerData
             }}
           >
             <OptionBadge index={i} />
-            <span>{option}</span>
+            <span class="option-text">{option}</span>
+            {mine === i && (
+              <span class="chosen-mark" aria-hidden="true">
+                ✓ {t.yourAnswer}
+              </span>
+            )}
           </button>
         ))}
       </div>

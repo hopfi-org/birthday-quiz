@@ -195,15 +195,21 @@ async function generate(browser: Browser, language: Language): Promise<void> {
     const click = (label: string) => page.getByRole("button", { name: label, exact: true }).click();
     await click(showFirst);
     await phones[0].locator(".answer-buttons").waitFor();
-    await phoneShot(phones[0], "player-answer", 560);
-    for (const [i, phone] of phones.entries()) await phone.getByRole("button", { name: demo.questions[0].options[demo.picks[i][0]], exact: true }).click();
+    // The first phone answers before its shot, so the guide shows the chosen tile marked.
+    for (const [i, phone] of phones.entries()) {
+      await phone.getByRole("button", { name: demo.questions[0].options[demo.picks[i][0]], exact: true }).click();
+      if (i === 0) {
+        await phone.locator(".chosen-mark").waitFor();
+        await phoneShot(phone, "player-answer", 640);
+      }
+    }
     await page.getByTestId("answered-count").getByText(/5/).waitFor();
     await page.waitForFunction(() => [...document.querySelectorAll(".print")].every((img) => (img as HTMLImageElement).complete));
     await shot(page, "presenter-question");
     await click(closeAnswers);
     await click(reveal);
     await phones[0].getByTestId("result").waitFor();
-    await phoneShot(phones[0], "player-result", 220);
+    await phoneShot(phones[0], "player-result", 300);
     await click(showBoard);
     await page.getByRole("list", { name: demo.labels.leaderboard }).waitFor();
     await shot(page, "presenter-leaderboard");
