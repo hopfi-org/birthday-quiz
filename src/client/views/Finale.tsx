@@ -11,7 +11,7 @@ const TWO_COLUMNS_FROM = 6;
 
 /**
  * The final screen of a finished Game: the Podium, revealed by the Host one place at a time, over a collage of the
- * Quiz's Pictures, and everyone else below it as Leaderboard rows.
+ * Quiz's Pictures, and below it the next Players as Leaderboard rows (the top 10 of the rest, like any Leaderboard).
  */
 export function Finale({ game, play }: { game: GameData; play: PlayState }) {
   const podium = play.podium ?? { places: [], revealed: 0 };
@@ -25,7 +25,7 @@ export function Finale({ game, play }: { game: GameData; play: PlayState }) {
         {podium.places.length > 0 && <Podium podium={podium} />}
         {rest.length > 0 && (
           <div class={rest.length >= TWO_COLUMNS_FROM ? "finale-rest two-columns" : "finale-rest"}>
-            <Leaderboard rows={rest} size={rest.length} withCallouts={false} />
+            <Leaderboard rows={rest} withCallouts={false} />
           </div>
         )}
       </main>

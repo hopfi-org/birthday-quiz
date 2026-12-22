@@ -19,25 +19,15 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 
 /**
  * The Presenter Screen's Leaderboard: the top 10 with rank, Movement, Alias, points gained in the last Question and
- * Score, and the callouts below. `animate`: play the change from the previous Leaderboard once, on mount. `size`:
- * how many rows to show; `withCallouts`: false for the rows below the Podium.
+ * Score, and the callouts below. `animate`: play the change from the previous Leaderboard once, on mount.
+ * `withCallouts`: false for the rows below the Podium.
  */
-export function Leaderboard({
-  rows,
-  animate = false,
-  size = LEADERBOARD_SIZE,
-  withCallouts = true,
-}: {
-  rows: LeaderboardRow[];
-  animate?: boolean;
-  size?: number;
-  withCallouts?: boolean;
-}) {
+export function Leaderboard({ rows, animate = false, withCallouts = true }: { rows: LeaderboardRow[]; animate?: boolean; withCallouts?: boolean }) {
   const t = useT();
   const [stage, setStage] = useState<Stage>(() => (animate && !reducedMotion() ? "before" : "done"));
   const list = useRef<HTMLOListElement>(null);
   const rowTopsBefore = useRef(new Map<string, number>());
-  const top = rows.slice(0, size);
+  const top = rows.slice(0, LEADERBOARD_SIZE);
   const shown = stage === "before" ? previousOrder(top) : top;
 
   useEffect(() => {

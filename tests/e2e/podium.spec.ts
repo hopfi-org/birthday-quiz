@@ -32,6 +32,8 @@ test("the final screen reveals the Podium step by step over a Picture collage, a
     const joined = await (await presenter.request.post(`/api/games/${gameId}/players`, { data: {} })).json();
     players.push({ token: joined.token, alias: joined.player.alias });
   }
+  // Ten more Players who never answer: with the two wrong ones, 12 below the Podium, of whom the beamer lists 10.
+  for (let i = 0; i < 10; i++) expect((await presenter.request.post(`/api/games/${gameId}/players`, { data: {} })).ok()).toBe(true);
   const answer = (p: { token: string }, choiceIndex: number) =>
     presenter.request.post(`/api/games/${gameId}/answers`, { headers: { authorization: `Bearer ${p.token}` }, data: { choiceIndex } });
   const next = async (label: string) => {
@@ -56,7 +58,7 @@ test("the final screen reveals the Podium step by step over a Picture collage, a
   for (const n of [1, 2, 3]) await expect(place(n)).toHaveAttribute("data-revealed", "false");
   for (const p of players.slice(0, 3)) await expect(podium).not.toContainText(p.alias);
   const rest = presenter.getByRole("list", { name: "Leaderboard" }).getByRole("listitem");
-  await expect(rest).toHaveCount(2);
+  await expect(rest).toHaveCount(10);
   for (const p of players.slice(3)) await expect(rest.filter({ hasText: p.alias })).toHaveCount(1);
   for (const p of players.slice(0, 3)) await expect(rest.filter({ hasText: p.alias })).toHaveCount(0);
 
@@ -78,7 +80,8 @@ test("the final screen reveals the Podium step by step over a Picture collage, a
   await expect(place(2)).toContainText(players[1].alias);
   await expect(place(1)).toHaveAttribute("data-revealed", "false");
   expect(await place(2).evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
-  await next("Reveal 1st place");
+  // By mouse this time: on a 720px-high screen the long list reaches the Host controls, which must stay clickable.
+  await presenter.getByRole("button", { name: "Reveal 1st place" }).click({ timeout: 5000 });
   await expect(place(1)).toContainText(players[0].alias);
   await expect(place(1)).toContainText("Winner");
   // Nothing is left to step through.
