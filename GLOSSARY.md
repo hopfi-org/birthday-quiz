@@ -79,7 +79,7 @@ One of up to two highlights shown with a Leaderboard for the last Question: the 
 _Avoid_: Award, badge, highlight
 
 **Podium**:
-The top three places of the final Leaderboard, revealed one after another by the Host, third place first. Players with equal Scores share a place.
+The top three places of the final Leaderboard, revealed one after another by the Host, third place first. Players with equal Scores share a place. It honours the best three at the end of the Game; it is not a surprise, as the final Leaderboard already shows who won.
 _Avoid_: Winners' list, top three
 
 **Score**:
