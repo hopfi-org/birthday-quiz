@@ -16,6 +16,7 @@ Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agen
 
 - A fresh worktree has no `node_modules`: run `npm ci` in it before running any tests.
 - Integration tests (`tests/integration`, vitest) call the Hono app directly with an in-memory SQLite database (`openDatabase(":memory:")`); use a temp-file database when a test must reopen it.
+- The load test (`tests/load`, `npm run test:load`) plays a full Game with 40 simulated Players against its own Docker instance (`docker-compose.loadtest.yml`, port 3200); run it by hand, it is not part of `test:all`.
 - E2E tests (`tests/e2e`, Playwright) drive the built app in a browser. For restart or crash scenarios use `AppProcess` (`tests/e2e/helpers/app-process.ts`), which runs the app as its own process on a data directory.
 
 ## Git workflow

@@ -76,3 +76,19 @@ npm test                          # integration tests (HTTP endpoints, SSE strea
 npx playwright install chromium   # once
 npm run test:e2e                  # builds, starts the app, drives Presenter (desktop) and Player (mobile) contexts
 ```
+
+### Load test
+
+```sh
+npm run test:load                 # needs Docker and Playwright's Chromium; takes about 3 minutes
+```
+
+Plays one complete Game against a separate Docker instance (compose project `birthday-quiz-loadtest`, `docker-compose.loadtest.yml`, port 3200, limited to 1 CPU and 512 MB, own data volume). The instance is built from the checkout and removed afterwards, data included, so the party setup and `./data` are never touched. Not part of `test:all` or CI.
+
+What runs: the script creates a Quiz with 15 multiple-choice Questions (5 s time limit, 5 with Pictures) and 5 Ad Hoc Questions. Then 40 simulated Players join at once (half type the Join Code, half use the join URL) and 2 more join after Question 1. They follow the Game over live updates and answer after a random delay, a few of them deliberately too late. The script plays the Host, stepping through every Question, an Ad Hoc Question after every third Leaderboard, and the full Podium. One real Presenter Screen runs in a headless browser the whole time. The Players are simulated at the HTTP level and send the same requests the Player View sends.
+
+The run fails (exit code 1) on any 5xx, a rejected in-time answer, a dropped live-update stream, a Player who never sees a step, a result or final Score that doesn't match the answers sent, a page error on the Presenter Screen or a missing Podium, or a missed threshold: p95 of the time from a Host step until the last Player sees it above 500 ms, or p95 answer latency above 300 ms. The console shows a summary; the raw numbers go to `tests/load/results/*.json` (git-ignored).
+
+Settings (environment variables, defaults in brackets): `LOAD_PLAYERS` (40), `LOAD_LATE_PLAYERS` (2), `LOAD_QUESTIONS` (15), `LOAD_AD_HOC` (5), `LOAD_AD_HOC_EVERY` (3), `LOAD_TIME_LIMIT` (5 s), `LOAD_AD_HOC_WINDOW` (5 s), `LOAD_PICTURE_QUESTIONS` (5), `LOAD_HOLD_MS` (1000), `LOAD_MISS_RATE` (0.05), `LOAD_CORRECT_RATE` (0.6), `LOAD_P95_PROPAGATION_MS` (500), `LOAD_P95_ANSWER_MS` (300), `LOAD_PORT` (3200), `LOAD_CPUS` (1), `LOAD_MEM` (512m). `LOAD_KEEP=1` leaves the instance running afterwards; `LOAD_URL=http://localhost:3000` skips Docker and targets a running app.
+
+The Players run on the same machine as the container, so the measured delays include that machine's own scheduling. Treat the numbers as a lower bound for a real Wi-Fi party.
