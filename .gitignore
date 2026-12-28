@@ -126,3 +126,6 @@ Thumbs.db
 
 # ---- App data (SQLite volume) ----
 data/
+
+# ---- Load test results (npm run test:load) ----
+tests/load/results/

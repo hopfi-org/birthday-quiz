@@ -1,0 +1,25 @@
+# The load test's own instance (npm run test:load), separate from the party setup in docker-compose.yml:
+# its own compose project, port and data volume, so it never touches ./data. tests/load/run.ts starts it with
+# `docker compose -p birthday-quiz-loadtest -f docker-compose.loadtest.yml` and removes it, volume included, afterwards.
+services:
+  app:
+    build: .
+    ports:
+      - "${LOAD_PORT:-3200}:3000"
+    environment:
+      PORT: "3000"
+      BASE_URL: "http://localhost:${LOAD_PORT:-3200}"
+    # A modest party laptop rather than the full machine, so results are on the cautious side and repeatable.
+    cpus: "${LOAD_CPUS:-1}"
+    mem_limit: "${LOAD_MEM:-512m}"
+    volumes:
+      - loadtest-data:/app/data
+    # The image checks every 30 s; poll faster so `up --wait` returns as soon as the app is up.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+volumes:
+  loadtest-data:
